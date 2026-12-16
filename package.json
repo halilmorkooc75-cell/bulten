@@ -16,7 +16,8 @@
     "db:seed": "pnpm --filter @bulten/database db:seed",
     "db:studio": "pnpm --filter @bulten/database db:studio",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "admin:add": "pnpm --filter @bulten/database admin:add"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

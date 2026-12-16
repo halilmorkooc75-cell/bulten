@@ -37,6 +37,20 @@ Yeni hikâyeler 10 dakika bekledikten sonra (diğer kaynaklar da aynı haberi ge
 
 Her çağrının token ve maliyeti `llm_usage` tablosuna yazılır. Günlük harcama `LLM_DAILY_BUDGET_USD` (varsayılan 2 dolar) tavanına ulaşınca kalan hikâyeler ertesi güne ertelenir.
 
+### Editör paneli (`/admin`)
+
+Panel şifresiz çalışır: editör adresini girer, e-postasına 15 dakika geçerli tek kullanımlık bir giriş bağlantısı gelir. Önce kendinizi editör olarak ekleyin:
+
+```bash
+pnpm admin:add siz@ornek.com "Adınız"
+```
+
+`RESEND_API_KEY` ve `EMAIL_FROM` tanımlı değilse bağlantı e-postayla gönderilmez, web sunucusunun konsoluna yazılır; yerel geliştirmede bu yeterlidir.
+
+- **Gelen kutusu:** Özetlenmiş hikâyeler önem puanına göre sıralanır. Kartı düzenleyebilir, tek tek ya da toplu onaylayıp reddedebilirsiniz. Puanı 20'nin altındakiler varsayılan olarak gizlenir.
+- **Haber ekle:** Kaynakların kaçırdığı bir haberi elle ekler; doğrudan onaylı başlar.
+- **Bültenler:** Yeni bir sayı açın, onaylı haberleri ekleyip sıralayın, başlık ve gönderim zamanını girin. Giriş yazısını boş bırakırsanız "Giriş yazısını Claude yazsın" düğmesi worker üzerinden Sonnet 5.5 ile bir taslak hazırlar (`INTRO_MODEL`); editör kaydetmeden önce düzenleyebilir.
+
 Veritabanı testleri `DATABASE_URL` içindeki veritabanına test verisi yazar; yerelde ayrı bir test veritabanı kullanmanız önerilir.
 
 ## Komutlar
@@ -47,11 +61,12 @@ Veritabanı testleri `DATABASE_URL` içindeki veritabanına test verisi yazar; y
 | `pnpm build`                                 | Web uygulamasını derler                                           |
 | `pnpm db:generate`                           | Şema değişikliğinden yeni migration üretir                        |
 | `pnpm db:studio`                             | Veritabanını tarayıcıda gezmek için Drizzle Studio                |
+| `pnpm admin:add <e-posta> ["Ad"]`            | Admin paneline giriş yapabilecek bir editör ekler                 |
 
 ## Fazlar
 
 1. Veritabanı ve proje iskeleti
-2. Haber toplayıcı ve AI özetleme worker'ı (bu sürüm)
-3. Admin onay ve bülten oluşturma paneli
+2. Haber toplayıcı ve AI özetleme worker'ı
+3. Admin onay ve bülten oluşturma paneli (bu sürüm)
 4. Web sitesi ve abonelik akışı
 5. E-posta gönderim motoru ve otomasyon

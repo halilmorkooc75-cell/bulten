@@ -1,4 +1,5 @@
 import { relations } from "drizzle-orm";
+import { adminSessions, adminUsers } from "./admin";
 import { issueItems, issues } from "./issues";
 import { rawItems, sources } from "./sources";
 import { stories, storySummaries, storyTags, tags } from "./stories";
@@ -53,4 +54,12 @@ export const emailEventsRelations = relations(emailEvents, ({ one }) => ({
     references: [subscribers.id],
   }),
   issue: one(issues, { fields: [emailEvents.issueId], references: [issues.id] }),
+}));
+
+export const adminUsersRelations = relations(adminUsers, ({ many }) => ({
+  sessions: many(adminSessions),
+}));
+
+export const adminSessionsRelations = relations(adminSessions, ({ one }) => ({
+  adminUser: one(adminUsers, { fields: [adminSessions.adminUserId], references: [adminUsers.id] }),
 }));

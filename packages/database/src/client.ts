@@ -3,6 +3,9 @@ import postgres from "postgres";
 import * as schema from "./schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+/** Hem bağlantı hem transaction kabul eden yardımcılar için. */
+export type DbExecutor = Database | Transaction;
 
 export interface DatabaseConnection {
   db: Database;

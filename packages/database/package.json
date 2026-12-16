@@ -16,7 +16,8 @@
     "db:studio": "drizzle-kit studio",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "admin:add": "tsx --env-file-if-exists=../../.env src/admin-add.ts"
   },
   "dependencies": {
     "@bulten/config": "workspace:*",

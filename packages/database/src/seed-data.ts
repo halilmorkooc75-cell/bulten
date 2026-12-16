@@ -19,6 +19,14 @@ export const CATEGORY_SEED: NewTag[] = [
  * çalışmayanlar `isActive: false` ile kapalı başlar.
  */
 export const SOURCE_SEED: NewSource[] = [
+  // Editörün admin panelinden elle eklediği haberler bu kaynağa bağlanır.
+  {
+    slug: "editor",
+    name: "Editör",
+    type: "manual",
+    url: "manual://editor",
+    trustScore: 80,
+  },
   // Resmi duyurular ve araştırma laboratuvarları
   {
     slug: "openai-news",

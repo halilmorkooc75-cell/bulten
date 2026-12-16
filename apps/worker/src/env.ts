@@ -6,6 +6,7 @@ export const env = parseEnv([
   "REDIS_URL",
   "ANTHROPIC_API_KEY",
   "SUMMARY_MODEL",
+  "INTRO_MODEL",
   "LLM_DAILY_BUDGET_USD",
   "FETCH_INTERVAL_MINUTES",
 ]);
