@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sum } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql, sum } from "drizzle-orm";
 import { schema, type Database } from "@bulten/database";
 import { costUsd } from "../ai/pricing";
 import {
@@ -62,6 +62,7 @@ async function saveSummary(
   storyId: string,
   result: SummaryResult,
   now: Date,
+  autoPublish: boolean,
 ): Promise<SummarizeOutcome> {
   const cost = costUsd(result.model, result.usage.inputTokens, result.usage.outputTokens);
 
@@ -104,7 +105,15 @@ async function saveSummary(
 
     await tx
       .update(stories)
-      .set({ status: "summarized", llmImportance: result.output.importance })
+      .set(
+        autoPublish
+          ? {
+              status: "approved",
+              llmImportance: result.output.importance,
+              publishedAt: sql`coalesce(${stories.publishedAt}, ${now.toISOString()}::timestamptz)`,
+            }
+          : { status: "summarized", llmImportance: result.output.importance },
+      )
       .where(eq(stories.id, storyId));
   });
 
@@ -120,7 +129,7 @@ export async function summarizeStory(
   db: Database,
   summarizer: Summarizer,
   storyId: string,
-  options: { dailyBudgetUsd: number; now?: Date },
+  options: { dailyBudgetUsd: number; autoPublish?: boolean; now?: Date },
 ): Promise<SummarizeOutcome> {
   const now = options.now ?? new Date();
   const prepared = await prepareStory(db, storyId);
@@ -131,7 +140,7 @@ export async function summarizeStory(
   }
 
   const result = await summarizer.summarize(prepared.input);
-  return saveSummary(db, storyId, result, now);
+  return saveSummary(db, storyId, result, now, options.autoPublish ?? false);
 }
 
 export interface BatchSummaryReport {
@@ -149,7 +158,7 @@ export async function summarizeStoriesInBatches(
   db: Database,
   summarizer: BatchSummarizer,
   storyIds: string[],
-  options: { dailyBudgetUsd: number; batchSize: number; now?: Date },
+  options: { dailyBudgetUsd: number; batchSize: number; autoPublish?: boolean; now?: Date },
 ): Promise<BatchSummaryReport> {
   const report: BatchSummaryReport = { summarized: 0, failed: 0, stoppedEarly: null };
 
@@ -187,7 +196,7 @@ export async function summarizeStoriesInBatches(
         report.failed++;
         continue;
       }
-      await saveSummary(db, storyId, result, now);
+      await saveSummary(db, storyId, result, now, options.autoPublish ?? false);
       report.summarized++;
     }
   }

@@ -75,6 +75,20 @@ async function ingest() {
 }
 
 async function summarize() {
+  if (env.AUTO_PUBLISH) {
+    // Otomatik yayında, daha önce özetlenip onay bekleyen haberler de yayına alınır.
+    const published = await db
+      .update(schema.stories)
+      .set({
+        status: "approved",
+        publishedAt: sql`coalesce(${schema.stories.publishedAt}, now())`,
+      })
+      .where(eq(schema.stories.status, "summarized"))
+      .returning({ id: schema.stories.id });
+    if (published.length > 0) {
+      console.log(`[summarize] onay bekleyen ${published.length} haber yayına alındı`);
+    }
+  }
   if (!ai) {
     console.warn("[summarize] yapay zekâ anahtarı yok: özetleme atlandı.");
     return;
@@ -99,7 +113,11 @@ async function summarize() {
       db,
       ai.batchSummarizer,
       pending.map((row) => row.id),
-      { dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD, batchSize: SUMMARY_BATCH_SIZE },
+      {
+        dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
+        batchSize: SUMMARY_BATCH_SIZE,
+        autoPublish: env.AUTO_PUBLISH,
+      },
     );
     console.log(
       `[summarize] ${ai.name}: ${report.summarized}/${pending.length} hikâye özetlendi` +
@@ -114,6 +132,7 @@ async function summarize() {
     try {
       const outcome = await summarizeStory(db, ai.summarizer, id, {
         dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
+        autoPublish: env.AUTO_PUBLISH,
       });
       if (outcome.status === "skipped" && outcome.reason === "budget_exceeded") {
         console.warn("[summarize] günlük bütçe doldu, kalanlar sonraki çalışmaya kaldı");

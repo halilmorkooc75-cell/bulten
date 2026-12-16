@@ -17,6 +17,14 @@ const fields = {
   INTRO_MODEL: z.string().min(1).default("claude-sonnet-5-5"),
   /** Günlük LLM harcama tavanı (USD); aşılınca özetleme ertesi güne kadar durur. */
   LLM_DAILY_BUDGET_USD: z.coerce.number().positive().default(2),
+  /**
+   * Özetlenen haberler editör onayı beklemeden sitede yayınlansın mı (varsayılan: evet).
+   * "false" verilirse özetler panelde onay bekler.
+   */
+  AUTO_PUBLISH: z
+    .enum(["true", "false", "1", "0"])
+    .default("true")
+    .transform((value) => value === "true" || value === "1"),
   /** Kaynakların kaç dakikada bir taranacağı. */
   FETCH_INTERVAL_MINUTES: z.coerce.number().int().min(5).default(30),
   /** Google Gemini anahtarı (ücretsiz katman). Tanımlıysa özetler Claude yerine Gemini ile yapılır. */

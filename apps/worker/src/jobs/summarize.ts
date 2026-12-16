@@ -27,6 +27,7 @@ interface SummarizeDeps {
   queue: Queue<SummarizeJobData>;
   summarizer: Summarizer;
   dailyBudgetUsd: number;
+  autoPublish: boolean;
 }
 
 export function startSummarizeWorker(deps: SummarizeDeps) {
@@ -37,6 +38,7 @@ export function startSummarizeWorker(deps: SummarizeDeps) {
       try {
         const outcome = await summarizeStory(deps.db, deps.summarizer, storyId, {
           dailyBudgetUsd: deps.dailyBudgetUsd,
+          autoPublish: deps.autoPublish,
         });
 
         if (outcome.status === "skipped" && outcome.reason === "budget_exceeded") {
