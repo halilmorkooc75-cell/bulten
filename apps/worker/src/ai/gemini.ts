@@ -1,0 +1,224 @@
+import { z } from "zod";
+import {
+  INTRO_SYSTEM_PROMPT,
+  buildIntroPrompt,
+  type IntroInput,
+  type IntroResult,
+  type IntroWriter,
+} from "./intro";
+import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
+import {
+  CATEGORY_SLUGS,
+  RateLimitedError,
+  SummaryRejectedError,
+  type BatchSummarizer,
+  type SummaryInput,
+  type SummaryOutput,
+  type SummaryResult,
+  type Summarizer,
+} from "./types";
+
+/**
+ * Google Gemini (Interactions API). Ücretsiz katmanı olduğu için ücretsiz
+ * barındırmada varsayılan özetleyicidir. Ücretsiz katmanda Google gönderilen
+ * metni ürün geliştirmede kullanabilir; burada yalnızca herkese açık haber
+ * metinleri gönderilir.
+ */
+const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const API_REVISION = "2026-05-20";
+
+const CardSchema = z.object({
+  title: z.string(),
+  whatHappened: z.string(),
+  whyItMatters: z.string(),
+  categories: z.array(z.string()),
+  importance: z.number(),
+});
+
+const CARD_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    whatHappened: { type: "string" },
+    whyItMatters: { type: "string" },
+    categories: { type: "array", items: { type: "string", enum: [...CATEGORY_SLUGS] } },
+    importance: { type: "integer", minimum: 1, maximum: 5 },
+  },
+  required: ["title", "whatHappened", "whyItMatters", "categories", "importance"],
+};
+
+const BATCH_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    cards: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { no: { type: "integer" }, ...CARD_JSON_SCHEMA.properties },
+        required: ["no", ...CARD_JSON_SCHEMA.required],
+      },
+    },
+  },
+  required: ["cards"],
+};
+
+const BATCH_INSTRUCTIONS = `Sana birden çok, birbirinden bağımsız hikâye verilecek. Her <hikaye no="..."> için yukarıdaki kurallarla ayrı bir kart hazırla ve kartın "no" alanına hikâyenin numarasını yaz. Hikâyeleri birbirine karıştırma; her kart yalnızca kendi hikâyesindeki kaynakları kullanır.`;
+
+interface InteractionResponse {
+  status?: string;
+  model?: string;
+  steps?: { type?: string; content?: { type?: string; text?: string }[] }[];
+  usage?: {
+    total_input_tokens?: number;
+    total_output_tokens?: number;
+    total_thought_tokens?: number;
+  };
+  error?: { message?: string };
+}
+
+interface CallResult {
+  text: string;
+  model: string;
+  usage: { inputTokens: number; outputTokens: number };
+}
+
+export class GeminiClient {
+  constructor(
+    private readonly apiKey: string,
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  async create(body: Record<string, unknown>): Promise<CallResult> {
+    const response = await this.fetchImpl(ENDPOINT, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": this.apiKey,
+        "api-revision": API_REVISION,
+      },
+      // Konuşma geçmişi gerekmiyor; Google tarafında saklanmasın.
+      body: JSON.stringify({ ...body, store: false }),
+      signal: AbortSignal.timeout(120_000),
+    });
+
+    if (response.status === 429) {
+      throw new RateLimitedError("Gemini hız/kota sınırı doldu (429)");
+    }
+    const raw: unknown = await response.json().catch(() => ({}));
+    // Hata yanıtı bazen tek elemanlı bir dizi olarak gelir.
+    const data = (Array.isArray(raw) ? raw[0] : raw) as InteractionResponse;
+    if (!response.ok) {
+      throw new Error(`Gemini hatası ${response.status}: ${data?.error?.message ?? "bilinmiyor"}`);
+    }
+    if (data.status === "incomplete") throw new Error("Gemini yanıtı token sınırına takıldı");
+    if (data.status && data.status !== "completed") {
+      throw new SummaryRejectedError(`Gemini yanıtı tamamlanmadı (${data.status})`);
+    }
+
+    const text = (data.steps ?? [])
+      .filter((step) => step.type === "model_output")
+      .flatMap((step) => step.content ?? [])
+      .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
+      .join("")
+      .trim();
+    if (!text) throw new SummaryRejectedError("Gemini boş yanıt döndürdü");
+
+    return {
+      text,
+      model: data.model ?? String(body.model),
+      usage: {
+        inputTokens: data.usage?.total_input_tokens ?? 0,
+        outputTokens:
+          (data.usage?.total_output_tokens ?? 0) + (data.usage?.total_thought_tokens ?? 0),
+      },
+    };
+  }
+}
+
+function toOutput(card: z.infer<typeof CardSchema>): SummaryOutput {
+  const categories = card.categories.filter((c): c is SummaryOutput["categories"][number] =>
+    (CATEGORY_SLUGS as readonly string[]).includes(c),
+  );
+  return {
+    title: card.title.trim(),
+    whatHappened: card.whatHappened.trim(),
+    whyItMatters: card.whyItMatters.trim(),
+    categories: categories.length ? [...new Set(categories)] : ["diger"],
+    importance: Math.min(Math.max(Math.round(card.importance), 1), 5),
+  };
+}
+
+function parseJson(text: string): unknown {
+  // Model nadiren JSON'u ``` bloğuna sarar.
+  const cleaned = text.replace(/^```(?:json)?\s*|\s*```$/g, "");
+  return JSON.parse(cleaned);
+}
+
+export class GeminiSummarizer implements Summarizer, BatchSummarizer {
+  constructor(
+    private readonly client: GeminiClient,
+    readonly model: string,
+  ) {}
+
+  async summarize(input: SummaryInput): Promise<SummaryResult> {
+    const result = await this.client.create({
+      model: this.model,
+      system_instruction: SYSTEM_PROMPT,
+      input: buildUserPrompt(input),
+      generation_config: { max_output_tokens: 4000 },
+      response_format: { type: "text", mime_type: "application/json", schema: CARD_JSON_SCHEMA },
+    });
+    const card = CardSchema.safeParse(parseJson(result.text));
+    if (!card.success) throw new Error("Gemini çıktısı şemaya uymadı");
+    return { output: toOutput(card.data), model: result.model, usage: result.usage };
+  }
+
+  async summarizeMany(inputs: SummaryInput[]): Promise<(SummaryResult | null)[]> {
+    if (inputs.length === 0) return [];
+    if (inputs.length === 1) return [await this.summarize(inputs[0]!)];
+
+    const stories = inputs.map(
+      (input, index) => `<hikaye no="${index + 1}">\n${buildUserPrompt(input)}\n</hikaye>`,
+    );
+    const result = await this.client.create({
+      model: this.model,
+      system_instruction: `${SYSTEM_PROMPT}\n\n${BATCH_INSTRUCTIONS}`,
+      input: stories.join("\n\n"),
+      generation_config: { max_output_tokens: Math.min(1200 * inputs.length, 32_000) },
+      response_format: { type: "text", mime_type: "application/json", schema: BATCH_JSON_SCHEMA },
+    });
+
+    const parsed = z
+      .object({ cards: z.array(CardSchema.extend({ no: z.number() }).loose()) })
+      .safeParse(parseJson(result.text));
+    if (!parsed.success) throw new Error("Gemini toplu çıktısı şemaya uymadı");
+
+    // Kullanım tek istek için gelir; kayıtlara hikâye başına eşit pay yazılır.
+    const share = {
+      inputTokens: Math.round(result.usage.inputTokens / inputs.length),
+      outputTokens: Math.round(result.usage.outputTokens / inputs.length),
+    };
+    const byNo = new Map(parsed.data.cards.map((card) => [Math.round(card.no), card]));
+    return inputs.map((_, index) => {
+      const card = byNo.get(index + 1);
+      return card ? { output: toOutput(card), model: result.model, usage: share } : null;
+    });
+  }
+}
+
+export class GeminiIntroWriter implements IntroWriter {
+  constructor(
+    private readonly client: GeminiClient,
+    private readonly model: string,
+  ) {}
+
+  async write(input: IntroInput): Promise<IntroResult> {
+    const result = await this.client.create({
+      model: this.model,
+      system_instruction: INTRO_SYSTEM_PROMPT,
+      input: buildIntroPrompt(input),
+      generation_config: { max_output_tokens: 8000 },
+    });
+    return { text: result.text, model: result.model, usage: result.usage };
+  }
+}

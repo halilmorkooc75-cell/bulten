@@ -20,7 +20,8 @@ export interface FetchSourceJobData {
 interface IngestDeps {
   db: Database;
   connection: ConnectionOptions;
-  summarizeQueue: Queue<SummarizeJobData>;
+  /** Yeni hikâyeler buraya bırakılır; tek seferlik çalışmada boş bir yer tutucu olabilir. */
+  summarizeQueue: Pick<Queue<SummarizeJobData>, "add">;
   fetchIntervalMinutes: number;
   fetch?: FetchLike;
 }

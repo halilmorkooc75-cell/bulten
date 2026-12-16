@@ -1,8 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { sql } from "drizzle-orm";
 import { createDatabase } from "@bulten/database";
-import { ClaudeSummarizer } from "./ai/claude";
-import { ClaudeIntroWriter } from "./ai/intro";
+import { createAiProvider } from "./ai/provider";
 import { LogMailer, ResendMailer } from "./email/mailer";
 import { env } from "./env";
 import { startIngestJobs } from "./jobs/ingest";
@@ -32,9 +30,9 @@ closers.push(
   ).close,
 );
 
-if (env.ANTHROPIC_API_KEY) {
-  const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  const summarizer = new ClaudeSummarizer(anthropic, env.SUMMARY_MODEL);
+const ai = createAiProvider(env);
+if (ai) {
+  const { summarizer } = ai;
   closers.push(
     startSummarizeWorker({
       db,
@@ -48,15 +46,15 @@ if (env.ANTHROPIC_API_KEY) {
     startIssueIntroWorker({
       db,
       connection,
-      writer: new ClaudeIntroWriter(anthropic, env.INTRO_MODEL),
+      writer: ai.introWriter,
       dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
     }).close,
   );
   console.log(
-    `[worker] özetleme açık: ${env.SUMMARY_MODEL}, günlük tavan $${env.LLM_DAILY_BUDGET_USD}`,
+    `[worker] özetleme açık: ${ai.name} ${ai.summaryModel}, günlük tavan $${env.LLM_DAILY_BUDGET_USD}`,
   );
 } else {
-  console.warn("[worker] ANTHROPIC_API_KEY yok: haberler toplanır ama özetlenmez.");
+  console.warn("[worker] GEMINI_API_KEY/ANTHROPIC_API_KEY yok: haberler toplanır ama özetlenmez.");
 }
 closers.push(() => summarizeQueue.close());
 

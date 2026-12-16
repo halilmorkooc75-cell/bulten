@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import { GeminiClient, GeminiIntroWriter, GeminiSummarizer } from "../src/ai/gemini";
+import { costUsd } from "../src/ai/pricing";
+import { RateLimitedError, SummaryRejectedError } from "../src/ai/types";
+
+const input = (title: string) => ({
+  items: [{ sourceName: "Example Blog", title, url: "https://example.com/x", content: "Body." }],
+});
+
+/** Gerçek ağa çıkmayan sahte fetch; Interactions API yanıtını taklit eder. */
+function fakeFetch(body: unknown, status = 200) {
+  return vi.fn().mockResolvedValue(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+}
+
+function interaction(text: string, extra: Record<string, unknown> = {}) {
+  return {
+    status: "completed",
+    model: "gemini-3.5-flash-lite",
+    steps: [{ type: "model_output", content: [{ type: "text", text }] }],
+    usage: { total_input_tokens: 900, total_output_tokens: 300, total_thought_tokens: 0 },
+    ...extra,
+  };
+}
+
+const card = {
+  title: "  Örnek model duyuruldu ",
+  whatHappened: "Yeni model çıktı.",
+  whyItMatters: "Daha ucuz.",
+  categories: ["llm", "llm", "uydurma"],
+  importance: 9,
+};
+
+describe("GeminiSummarizer", () => {
+  it("sends a structured-output request and maps one card", async () => {
+    const fetch = fakeFetch(interaction(JSON.stringify(card)));
+    const summarizer = new GeminiSummarizer(
+      new GeminiClient("key", fetch),
+      "gemini-3.5-flash-lite",
+    );
+
+    const result = await summarizer.summarize(input("Example"));
+
+    expect(result.output).toEqual({
+      title: "Örnek model duyuruldu",
+      whatHappened: "Yeni model çıktı.",
+      whyItMatters: "Daha ucuz.",
+      categories: ["llm"],
+      importance: 5,
+    });
+    expect(result.usage).toEqual({ inputTokens: 900, outputTokens: 300 });
+
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
+    expect(init.headers["x-goog-api-key"]).toBe("key");
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({
+      model: "gemini-3.5-flash-lite",
+      store: false,
+      response_format: { mime_type: "application/json" },
+    });
+    expect(body.system_instruction).toContain("Türkçe");
+  });
+
+  it("summarizes many stories in one request and matches cards by number", async () => {
+    const cards = [
+      { ...card, no: 2, title: "İkinci" },
+      { ...card, no: 1, title: "Birinci" },
+    ];
+    const fetch = fakeFetch(interaction("```json\n" + JSON.stringify({ cards }) + "\n```"));
+    const summarizer = new GeminiSummarizer(
+      new GeminiClient("key", fetch),
+      "gemini-3.5-flash-lite",
+    );
+
+    const results = await summarizer.summarizeMany([input("A"), input("B"), input("C")]);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(results.map((r) => r?.output.title ?? null)).toEqual(["Birinci", "İkinci", null]);
+    // Kullanım hikâyelere bölünür.
+    expect(results[0]!.usage).toEqual({ inputTokens: 300, outputTokens: 100 });
+    expect(JSON.parse(fetch.mock.calls[0]![1].body).input).toContain('<hikaye no="3">');
+  });
+
+  it("reports quota exhaustion as a rate limit", async () => {
+    const summarizer = new GeminiSummarizer(
+      new GeminiClient("key", fakeFetch({ error: { message: "quota" } }, 429)),
+      "gemini-3.5-flash-lite",
+    );
+    await expect(summarizer.summarize(input("A"))).rejects.toBeInstanceOf(RateLimitedError);
+  });
+
+  it("reads the error message from an array-shaped error body", async () => {
+    const summarizer = new GeminiSummarizer(
+      new GeminiClient("key", fakeFetch([{ error: { message: "API key not valid." } }], 400)),
+      "m",
+    );
+    await expect(summarizer.summarize(input("A"))).rejects.toThrow(/400: API key not valid/);
+  });
+
+  it("rejects an incomplete or failed interaction", async () => {
+    const failed = new GeminiSummarizer(
+      new GeminiClient("key", fakeFetch(interaction("", { status: "failed" }))),
+      "m",
+    );
+    await expect(failed.summarize(input("A"))).rejects.toBeInstanceOf(SummaryRejectedError);
+  });
+});
+
+describe("GeminiIntroWriter", () => {
+  it("returns the plain text", async () => {
+    const writer = new GeminiIntroWriter(
+      new GeminiClient("key", fakeFetch(interaction("Bu hafta..."))),
+      "gemini-3.8-flash",
+    );
+    const result = await writer.write({ issueTitle: "Sayı 1", stories: [] });
+    expect(result.text).toBe("Bu hafta...");
+  });
+});
+
+describe("costUsd", () => {
+  it("counts Gemini free tier as zero", () => {
+    expect(costUsd("gemini-3.5-flash-lite", 1_000_000, 1_000_000)).toBe(0);
+  });
+});

@@ -4,9 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, schema, type DatabaseConnection } from "@bulten/database";
 import { runMigrations } from "@bulten/database/migrate";
 import { seedDatabase } from "@bulten/database/seed";
-import type { Summarizer, SummaryInput } from "../src/ai/types";
+import {
+  RateLimitedError,
+  type BatchSummarizer,
+  type Summarizer,
+  type SummaryInput,
+} from "../src/ai/types";
 import { ingestItems } from "../src/pipeline/ingest";
-import { summarizeStory } from "../src/pipeline/summarize";
+import { summarizeStoriesInBatches, summarizeStory } from "../src/pipeline/summarize";
 import type { Source } from "../src/sources";
 
 const url = process.env.DATABASE_URL;
@@ -203,5 +208,50 @@ describe.skipIf(!url)("ingest and summarize pipeline", () => {
     });
     expect(outcome).toEqual({ status: "skipped", reason: "budget_exceeded" });
     expect(summarizer.calls).toHaveLength(0);
+  });
+  it("summarizes in batches, leaves skipped cards new and stops on rate limit", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const { newStoryIds } = await ingestItems(
+        conn.db,
+        blog,
+        [{ url: `https://example.com/${run}/batch-${i}`, title: `${uniq()} batch ${i}` }],
+        now,
+      );
+      ids.push(newStoryIds[0]!);
+    }
+
+    const calls: number[] = [];
+    const fake = new FakeSummarizer();
+    const batcher: BatchSummarizer = {
+      async summarizeMany(inputs) {
+        calls.push(inputs.length);
+        if (calls.length === 3) throw new RateLimitedError("kota");
+        const results = await Promise.all(inputs.map((input) => fake.summarize(input)));
+        // İlk grubun ikinci kartı "atlanmış" gibi davran.
+        return results.map((r, i) => (calls.length === 1 && i === 1 ? null : r));
+      },
+    };
+
+    // Önceki testin harcaması tavanı etkilemesin diye yüksek tavan.
+    const report = await summarizeStoriesInBatches(conn.db, batcher, [...ids, ids[0]!], {
+      dailyBudgetUsd: 1000,
+      batchSize: 2,
+      now,
+    });
+
+    // Gruplar: [0,1] -> 1 kart null; [2,3] -> ikisi; [4, 0(artık özetli)] -> sadece 4, kota hatası.
+    expect(calls).toEqual([2, 2, 1]);
+    expect(report).toEqual({ summarized: 3, failed: 1, stoppedEarly: "rate_limited" });
+
+    const rows = await conn.db.query.stories.findMany({ where: inArray(schema.stories.id, ids) });
+    const status = Object.fromEntries(rows.map((r) => [r.id, r.status]));
+    expect(ids.map((id) => status[id])).toEqual([
+      "summarized",
+      "new",
+      "summarized",
+      "summarized",
+      "new",
+    ]);
   });
 });

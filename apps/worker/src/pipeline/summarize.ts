@@ -1,7 +1,13 @@
 import { and, desc, eq, gte, inArray, sum } from "drizzle-orm";
 import { schema, type Database } from "@bulten/database";
 import { costUsd } from "../ai/pricing";
-import type { Summarizer } from "../ai/types";
+import {
+  RateLimitedError,
+  type BatchSummarizer,
+  type SummaryInput,
+  type SummaryResult,
+  type Summarizer,
+} from "../ai/types";
 import { rescoreStory } from "./rescore";
 
 const { llmUsage, rawItems, sources, stories, storySummaries, storyTags, tags } = schema;
@@ -25,24 +31,14 @@ export async function spentTodayUsd(db: Database, now = new Date()): Promise<num
   return row?.total ?? 0;
 }
 
-/**
- * Yeni bir hikâyeyi özetler, kategorilerini bağlar ve puanını günceller.
- * Editörün elle düzenlediği bir özet asla ezilmez.
- */
-export async function summarizeStory(
-  db: Database,
-  summarizer: Summarizer,
-  storyId: string,
-  options: { dailyBudgetUsd: number; now?: Date },
-): Promise<SummarizeOutcome> {
-  const now = options.now ?? new Date();
+type Prepared =
+  { status: "ready"; input: SummaryInput } | { status: "skipped"; reason: "not_found" | "not_new" };
+
+/** Hikâyenin özetlenebilir olduğunu doğrular ve modele gidecek kaynakları toplar. */
+async function prepareStory(db: Database, storyId: string): Promise<Prepared> {
   const story = await db.query.stories.findFirst({ where: eq(stories.id, storyId) });
   if (!story) return { status: "skipped", reason: "not_found" };
   if (story.status !== "new") return { status: "skipped", reason: "not_new" };
-
-  if ((await spentTodayUsd(db, now)) >= options.dailyBudgetUsd) {
-    return { status: "skipped", reason: "budget_exceeded" };
-  }
 
   const items = await db
     .select({
@@ -57,8 +53,16 @@ export async function summarizeStory(
     .orderBy(desc(sources.trustScore), desc(rawItems.fetchedAt))
     .limit(MAX_ITEMS_PER_SUMMARY);
   if (items.length === 0) return { status: "skipped", reason: "not_found" };
+  return { status: "ready", input: { items } };
+}
 
-  const result = await summarizer.summarize({ items });
+/** Model çıktısını kaydeder: kullanım, özet, kategoriler, durum ve puan. */
+async function saveSummary(
+  db: Database,
+  storyId: string,
+  result: SummaryResult,
+  now: Date,
+): Promise<SummarizeOutcome> {
   const cost = costUsd(result.model, result.usage.inputTokens, result.usage.outputTokens);
 
   await db.transaction(async (tx) => {
@@ -106,4 +110,86 @@ export async function summarizeStory(
 
   const score = await rescoreStory(db, storyId, now);
   return { status: "summarized", score, costUsd: cost };
+}
+
+/**
+ * Yeni bir hikâyeyi özetler, kategorilerini bağlar ve puanını günceller.
+ * Editörün elle düzenlediği bir özet asla ezilmez.
+ */
+export async function summarizeStory(
+  db: Database,
+  summarizer: Summarizer,
+  storyId: string,
+  options: { dailyBudgetUsd: number; now?: Date },
+): Promise<SummarizeOutcome> {
+  const now = options.now ?? new Date();
+  const prepared = await prepareStory(db, storyId);
+  if (prepared.status === "skipped") return prepared;
+
+  if ((await spentTodayUsd(db, now)) >= options.dailyBudgetUsd) {
+    return { status: "skipped", reason: "budget_exceeded" };
+  }
+
+  const result = await summarizer.summarize(prepared.input);
+  return saveSummary(db, storyId, result, now);
+}
+
+export interface BatchSummaryReport {
+  summarized: number;
+  failed: number;
+  /** Günlük bütçe ya da sağlayıcının hız/kota sınırı yüzünden erken durdu. */
+  stoppedEarly: "budget_exceeded" | "rate_limited" | null;
+}
+
+/**
+ * Hikâyeleri gruplar hâlinde tek istekte özetler. Ücretsiz katmanlarda
+ * günlük istek sayısı sınırlı olduğu için bir istekte birden çok kart üretilir.
+ */
+export async function summarizeStoriesInBatches(
+  db: Database,
+  summarizer: BatchSummarizer,
+  storyIds: string[],
+  options: { dailyBudgetUsd: number; batchSize: number; now?: Date },
+): Promise<BatchSummaryReport> {
+  const report: BatchSummaryReport = { summarized: 0, failed: 0, stoppedEarly: null };
+
+  for (let i = 0; i < storyIds.length; i += options.batchSize) {
+    const now = options.now ?? new Date();
+    if ((await spentTodayUsd(db, now)) >= options.dailyBudgetUsd) {
+      report.stoppedEarly = "budget_exceeded";
+      break;
+    }
+
+    const ready: { storyId: string; input: SummaryInput }[] = [];
+    for (const storyId of storyIds.slice(i, i + options.batchSize)) {
+      const prepared = await prepareStory(db, storyId);
+      if (prepared.status === "ready") ready.push({ storyId, input: prepared.input });
+    }
+    if (ready.length === 0) continue;
+
+    let results: (SummaryResult | null)[];
+    try {
+      results = await summarizer.summarizeMany(ready.map((r) => r.input));
+    } catch (error) {
+      if (error instanceof RateLimitedError) {
+        report.stoppedEarly = "rate_limited";
+        break;
+      }
+      report.failed += ready.length;
+      console.warn(`[summarize] grup başarısız: ${(error as Error).message}`);
+      continue;
+    }
+
+    for (const [index, { storyId }] of ready.entries()) {
+      const result = results[index];
+      if (!result) {
+        // Model bu kartı atladı ya da bozuk döndürdü; hikâye "yeni" kalır, sonra yeniden denenir.
+        report.failed++;
+        continue;
+      }
+      await saveSummary(db, storyId, result, now);
+      report.summarized++;
+    }
+  }
+  return report;
 }

@@ -40,4 +40,15 @@ export interface Summarizer {
   summarize(input: SummaryInput): Promise<SummaryResult>;
 }
 
+/**
+ * Birden çok hikâyeyi tek istekte özetleyebilen sağlayıcı. Dönen dizi girdiyle
+ * aynı sırada; model bir kartı üretemezse o sırada null olur.
+ */
+export interface BatchSummarizer {
+  summarizeMany(inputs: SummaryInput[]): Promise<(SummaryResult | null)[]>;
+}
+
 export class SummaryRejectedError extends Error {}
+
+/** Sağlayıcının hız ya da günlük kota sınırı doldu; kalan iş sonraki çalışmaya kalır. */
+export class RateLimitedError extends Error {}
