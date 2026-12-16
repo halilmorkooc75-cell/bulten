@@ -1,0 +1,24 @@
+const TZ = "Europe/Istanbul";
+
+const dayFormat = new Intl.DateTimeFormat("tr-TR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: TZ,
+});
+const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: TZ });
+const dayKeyFormat = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: TZ });
+
+export const formatDay = (date: Date) => dayFormat.format(date);
+export const formatLongDate = (date: Date | null | undefined) =>
+  date ? dateFormat.format(date) : "";
+/** Türkiye saatine göre gün anahtarı: "2026-12-16". */
+export const dayKey = (date: Date) => dayKeyFormat.format(date);
+
+export function hostname(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}

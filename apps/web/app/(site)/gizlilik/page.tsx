@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import { brand } from "@bulten/email-templates";
+
+export const metadata: Metadata = { title: "Gizlilik ve KVKK aydınlatma metni" };
+
+/**
+ * TASLAK: Yayına almadan önce veri sorumlusu bilgileri doldurulmalı ve metin
+ * bir hukukçuya kontrol ettirilmelidir.
+ */
+const CONTROLLER = {
+  name: "[Veri sorumlusunun adı / unvanı]",
+  contact: "[iletişim e-posta adresi]",
+};
+
+export default function PrivacyPage() {
+  return (
+    <article className="prose-sm space-y-5 text-gray-800 [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold">
+      <h1 className="text-2xl font-semibold">Gizlilik ve KVKK aydınlatma metni</h1>
+      <p>
+        6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca, {brand.name} bülten
+        aboneliği kapsamında işlenen kişisel verileriniz hakkında sizi bilgilendirmek isteriz.
+      </p>
+
+      <h2>Veri sorumlusu</h2>
+      <p>
+        {CONTROLLER.name}. Bize {CONTROLLER.contact} adresinden ulaşabilirsiniz.
+      </p>
+
+      <h2>Hangi verileri işliyoruz?</h2>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>E-posta adresiniz,</li>
+        <li>
+          abonelik ve onay tarihleriniz ile onay sırasındaki IP adresiniz (rızanızın kanıtı olarak),
+        </li>
+        <li>bültenlerimizin size ulaşıp ulaşmadığı ve açılıp tıklandığı bilgisi.</li>
+      </ul>
+
+      <h2>Hangi amaçla ve hangi hukuki sebeple?</h2>
+      <p>
+        Verilerinizi yalnızca size haftalık bülteni göndermek, aboneliğinizi yönetmek ve gönderim
+        kalitesini ölçmek amacıyla, açık rızanıza (KVKK m. 5/1) dayanarak işliyoruz. Ticari
+        elektronik ileti onayınız çift onay yöntemiyle alınır.
+      </p>
+
+      <h2>Kimlere aktarıyoruz?</h2>
+      <p>
+        E-postalar, yurt dışında sunucuları bulunan e-posta gönderim hizmeti sağlayıcımız (Resend)
+        aracılığıyla gönderilir. Bu aktarım da açık rızanıza dayanır. Verileriniz başka hiçbir
+        üçüncü kişiyle paylaşılmaz ve satılmaz.
+      </p>
+
+      <h2>Ne kadar süre saklıyoruz?</h2>
+      <p>
+        Abonelikten çıktığınızda size e-posta göndermeyi hemen durdururuz. Rıza ve çıkış kayıtlarını
+        yasal yükümlülüklerimiz için gereken süre boyunca saklarız.
+      </p>
+
+      <h2>Haklarınız</h2>
+      <p>
+        KVKK m. 11 kapsamında verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini veya
+        silinmesini isteme ve rızanızı geri alma haklarına sahipsiniz. Her bültenin altındaki
+        bağlantıyla tek tıkla abonelikten çıkabilir ya da diğer talepleriniz için{" "}
+        {CONTROLLER.contact} adresine yazabilirsiniz.
+      </p>
+    </article>
+  );
+}

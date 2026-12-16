@@ -51,6 +51,14 @@ pnpm admin:add siz@ornek.com "Adınız"
 - **Haber ekle:** Kaynakların kaçırdığı bir haberi elle ekler; doğrudan onaylı başlar.
 - **Bültenler:** Yeni bir sayı açın, onaylı haberleri ekleyip sıralayın, başlık ve gönderim zamanını girin. Giriş yazısını boş bırakırsanız "Giriş yazısını Claude yazsın" düğmesi worker üzerinden Sonnet 5.5 ile bir taslak hazırlar (`INTRO_MODEL`); editör kaydetmeden önce düzenleyebilir.
 
+### Web sitesi ve abonelik
+
+- `/` günün onaylı haberleri (Türkiye saatine göre günlere ayrılmış), `/kategori/<slug>` kategori sayfaları, `/haber/<slug>` haber sayfası (OpenGraph ve NewsArticle verisiyle), `/bultenler` gönderilmiş bülten arşivi, `/ara` Türkçe tam metin arama.
+- `/rss.xml`, `/sitemap.xml` ve `/robots.txt` otomatik üretilir; adresler `SITE_URL`'den gelir.
+- Abonelik çift onaylıdır: form KVKK aydınlatma metni onayı ister, kayıt "beklemede" başlar, e-postadaki 48 saat geçerli bağlantıyla etkinleşir. Rıza zamanı ve IP'si saklanır. E-posta servisi ayarlı değilse onay bağlantısı web sunucusunun konsoluna yazılır.
+- Abonelikten çıkış: `/abonelik/cik?token=...` sayfası ve bülten e-postalarının `List-Unsubscribe` başlığı için tek tıkla çıkış adresi `POST /api/abonelik/cik?token=...` (Faz 5'te kullanılacak).
+- `/gizlilik` sayfasındaki aydınlatma metni bir **taslaktır**: yayına almadan önce veri sorumlusu bilgilerini doldurup bir hukukçuya kontrol ettirin.
+
 Veritabanı testleri `DATABASE_URL` içindeki veritabanına test verisi yazar; yerelde ayrı bir test veritabanı kullanmanız önerilir.
 
 ## Komutlar
@@ -67,6 +75,6 @@ Veritabanı testleri `DATABASE_URL` içindeki veritabanına test verisi yazar; y
 
 1. Veritabanı ve proje iskeleti
 2. Haber toplayıcı ve AI özetleme worker'ı
-3. Admin onay ve bülten oluşturma paneli (bu sürüm)
-4. Web sitesi ve abonelik akışı
+3. Admin onay ve bülten oluşturma paneli
+4. Web sitesi ve abonelik akışı (bu sürüm)
 5. E-posta gönderim motoru ve otomasyon
