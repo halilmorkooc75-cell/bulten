@@ -39,3 +39,6 @@ export const emailEventType = pgEnum("email_event_type", [
 ]);
 
 export const adminRole = pgEnum("admin_role", ["editor"]);
+
+/** Bir bültenin tek bir aboneye gönderim durumu. */
+export const deliveryStatus = pgEnum("delivery_status", ["pending", "sent", "failed"]);

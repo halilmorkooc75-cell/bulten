@@ -14,11 +14,13 @@
     "@anthropic-ai/sdk": "^1.22.0",
     "@bulten/config": "workspace:*",
     "@bulten/database": "workspace:*",
+    "@bulten/email-templates": "workspace:*",
     "bullmq": "^6.7.15",
     "cheerio": "^1.2.0",
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",
     "ioredis": "^6.2.0",
+    "resend": "^6.46.0",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },

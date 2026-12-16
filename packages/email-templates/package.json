@@ -8,11 +8,21 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@bulten/config": "workspace:*",
     "@types/node": "^26.6.12",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.3.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

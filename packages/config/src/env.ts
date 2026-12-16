@@ -22,6 +22,10 @@ const fields = {
   RESEND_API_KEY: z.string().min(1).optional(),
   /** Giden e-postaların gönderen adresi, ör. "Bülten <bulten@ornek.com>". */
   EMAIL_FROM: z.string().min(3).optional(),
+  /** Okuyucu yanıtlarının gideceği adres (isteğe bağlı). */
+  EMAIL_REPLY_TO: z.email().optional(),
+  /** Resend webhook imza anahtarı ("whsec_..."); teslim/açılma/şikâyet olayları için. */
+  RESEND_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
 } as const;
 
 type Fields = typeof fields;

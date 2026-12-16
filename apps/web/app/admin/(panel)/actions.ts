@@ -8,12 +8,14 @@ import {
   createDraftIssue,
   moveStoryInIssue,
   removeStoryFromIssue,
+  scheduleIssue,
+  unscheduleIssue,
   updateIssueDetails,
 } from "@/lib/admin/issues";
 import { createManualStory, saveStoryCard, setStoryStatus } from "@/lib/admin/stories";
 import { requireAdmin } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { requestIssueIntro } from "@/lib/queue";
+import { requestIssueIntro, requestTestSend } from "@/lib/queue";
 
 export interface FormState {
   error?: string;
@@ -165,4 +167,44 @@ export async function draftIntro(issueId: string): Promise<void> {
   await requireAdmin();
   await requestIssueIntro(uuid.parse(issueId));
   redirect(`/admin/bultenler/${issueId}?taslak=1`);
+}
+
+// ---- Gönderim -------------------------------------------------------------
+
+/** "Zamanla" kayıtlı gönderim zamanını, "Şimdi gönder" şu anı kullanır. */
+export async function scheduleSend(issueId: string, formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = uuid.parse(issueId);
+  const now = formData.get("mode") === "simdi";
+  const fail = (code: string) => redirect(`/admin/bultenler/${id}?hata=${code}`);
+
+  if (now && formData.get("confirm") !== "on") fail("onay");
+  const issue = await getDb().query.issues.findFirst({ where: (t, { eq }) => eq(t.id, id) });
+  const when = now ? new Date() : issue?.scheduledFor;
+  if (!when) fail("zaman");
+  if (!now && when!.getTime() < Date.now()) fail("gecmis");
+
+  try {
+    await scheduleIssue(getDb(), id, when!);
+  } catch (error) {
+    console.error("[admin] zamanlama başarısız", error);
+    fail("zamanlanamadi");
+  }
+  revalidatePath("/admin/bultenler", "layout");
+  redirect(`/admin/bultenler/${id}?zamanlandi=1`);
+}
+
+export async function cancelSchedule(issueId: string): Promise<void> {
+  await requireAdmin();
+  const id = uuid.parse(issueId);
+  const ok = await unscheduleIssue(getDb(), id);
+  revalidatePath("/admin/bultenler", "layout");
+  redirect(`/admin/bultenler/${id}${ok ? "" : "?hata=basladi"}`);
+}
+
+export async function sendTest(issueId: string): Promise<void> {
+  const admin = await requireAdmin();
+  const id = uuid.parse(issueId);
+  await requestTestSend(id, admin.email);
+  redirect(`/admin/bultenler/${id}?test=1`);
 }

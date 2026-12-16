@@ -9,4 +9,8 @@ export const env = parseEnv([
   "INTRO_MODEL",
   "LLM_DAILY_BUDGET_USD",
   "FETCH_INTERVAL_MINUTES",
+  "SITE_URL",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+  "EMAIL_REPLY_TO",
 ]);
