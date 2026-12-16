@@ -22,6 +22,13 @@
       "when": 1797444208161,
       "tag": "0002_ingestion",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797445016801,
+      "tag": "0003_admin_auth",
+      "breakpoints": true
     }
   ]
 }

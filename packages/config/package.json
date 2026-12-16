@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./env": "./src/env.ts",
-    "./tsconfig.base.json": "./tsconfig.base.json"
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./queues": "./src/queues.ts"
   },
   "scripts": {
     "lint": "eslint .",

@@ -2,8 +2,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { sql } from "drizzle-orm";
 import { createDatabase } from "@bulten/database";
 import { ClaudeSummarizer } from "./ai/claude";
+import { ClaudeIntroWriter } from "./ai/intro";
 import { env } from "./env";
 import { startIngestJobs } from "./jobs/ingest";
+import { startIssueIntroWorker } from "./jobs/issue-intro";
 import { createSummarizeQueue, startSummarizeWorker } from "./jobs/summarize";
 import { startSystemJobs } from "./jobs/system";
 
@@ -29,16 +31,22 @@ closers.push(
 );
 
 if (env.ANTHROPIC_API_KEY) {
-  const summarizer = new ClaudeSummarizer(
-    new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }),
-    env.SUMMARY_MODEL,
-  );
+  const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const summarizer = new ClaudeSummarizer(anthropic, env.SUMMARY_MODEL);
   closers.push(
     startSummarizeWorker({
       db,
       connection,
       queue: summarizeQueue,
       summarizer,
+      dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
+    }).close,
+  );
+  closers.push(
+    startIssueIntroWorker({
+      db,
+      connection,
+      writer: new ClaudeIntroWriter(anthropic, env.INTRO_MODEL),
       dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
     }).close,
   );
