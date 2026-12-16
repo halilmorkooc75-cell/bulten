@@ -4,9 +4,28 @@ import { z } from "zod";
 import { IssueDetailsForm } from "@/components/admin/issue-details-form";
 import { formatDate, ISSUE_STATUS_LABELS } from "@/components/admin/labels";
 import { SubmitButton } from "@/components/admin/submit-button";
-import { getIssue, listCandidateStories } from "@/lib/admin/issues";
+import { getIssue, getIssueStats, listCandidateStories } from "@/lib/admin/issues";
+import { requireAdmin } from "@/lib/auth/session";
+import { countActiveSubscribers } from "@/lib/admin/subscribers";
 import { getDb } from "@/lib/db";
-import { addToIssue, draftIntro, moveInIssue, removeFromIssue, saveIssue } from "../../actions";
+import {
+  addToIssue,
+  cancelSchedule,
+  draftIntro,
+  moveInIssue,
+  removeFromIssue,
+  saveIssue,
+  scheduleSend,
+  sendTest,
+} from "../../actions";
+
+const ERRORS: Record<string, string> = {
+  onay: "Hemen göndermek için onay kutusunu işaretleyin.",
+  zaman: "Önce gönderim zamanını girip bülteni kaydedin.",
+  gecmis: 'Kayıtlı gönderim zamanı geçmişte. Yeni bir zaman girin ya da "Şimdi gönder"i kullanın.',
+  zamanlanamadi: "Bülten zamanlanamadı. En az bir haber ekli olmalı ve bülten taslak olmalı.",
+  basladi: "Gönderim başladığı için zamanlama iptal edilemedi.",
+};
 
 export const metadata = { title: "Bülten" };
 
@@ -28,15 +47,27 @@ export default async function IssuePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ taslak?: string; kaydedildi?: string }>;
+  searchParams: Promise<{
+    taslak?: string;
+    kaydedildi?: string;
+    zamanlandi?: string;
+    test?: string;
+    hata?: string;
+  }>;
 }) {
   const { id } = await params;
-  const { taslak, kaydedildi } = await searchParams;
+  const { taslak, kaydedildi, zamanlandi, test, hata } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
 
   const db = getDb();
-  const [issue, candidates] = await Promise.all([getIssue(db, id), listCandidateStories(db)]);
+  const [issue, candidates, stats] = await Promise.all([
+    getIssue(db, id),
+    listCandidateStories(db),
+    getIssueStats(db, id),
+  ]);
   if (!issue) notFound();
+  const admin = await requireAdmin();
+  const activeSubscribers = await countActiveSubscribers(db);
   const readOnly = issue.status === "sending" || issue.status === "sent";
   const hasIntro = Boolean(issue.intro?.trim());
 
@@ -54,6 +85,94 @@ export default async function IssuePage({
           <span className="text-sm text-gray-500">gönderildi {formatDate(issue.sentAt)}</span>
         )}
       </div>
+
+      {hata && ERRORS[hata] && (
+        <p className="rounded-md bg-red-50 p-3 text-sm text-red-900">{ERRORS[hata]}</p>
+      )}
+      {test && (
+        <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-900">
+          Test e-postası {admin.email} adresine gönderiliyor. Birkaç saniye içinde gelir.
+        </p>
+      )}
+      {zamanlandi && issue.status === "scheduled" && (
+        <p className="rounded-md bg-green-50 p-3 text-sm text-green-900">
+          Bülten {formatDate(issue.scheduledFor)} için zamanlandı.
+        </p>
+      )}
+
+      <section className="space-y-4 rounded-lg bg-white p-6 ring-1 ring-gray-200">
+        <h2 className="font-semibold">Gönderim</h2>
+        {issue.status === "draft" && (
+          <div className="flex flex-wrap items-start gap-6">
+            <form action={scheduleSend.bind(null, issue.id)} className="space-y-2">
+              <input type="hidden" name="mode" value="zamanla" />
+              <SubmitButton>Kayıtlı zamana zamanla</SubmitButton>
+              <p className="text-xs text-gray-500">
+                {issue.scheduledFor
+                  ? `Gönderim: ${formatDate(issue.scheduledFor)}`
+                  : "Önce yukarıdan gönderim zamanını kaydedin."}
+              </p>
+            </form>
+            <form action={scheduleSend.bind(null, issue.id)} className="space-y-2">
+              <input type="hidden" name="mode" value="simdi" />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="confirm" required />
+                Tüm aktif abonelere şimdi gönderilsin ({activeSubscribers} kişi)
+              </label>
+              <SubmitButton variant="danger">Şimdi gönder</SubmitButton>
+            </form>
+            <form action={sendTest.bind(null, issue.id)} className="space-y-2">
+              <SubmitButton variant="secondary">Test e-postası gönder</SubmitButton>
+              <p className="text-xs text-gray-500">Yalnızca {admin.email} adresine.</p>
+            </form>
+          </div>
+        )}
+        {issue.status === "scheduled" && (
+          <div className="flex flex-wrap items-center gap-4">
+            <p className="text-sm">
+              {formatDate(issue.scheduledFor)} tarihinde {activeSubscribers} aktif aboneye
+              gönderilecek. Bu süre içinde haberleri düzenleyebilirsiniz.
+            </p>
+            <form action={cancelSchedule.bind(null, issue.id)}>
+              <SubmitButton variant="secondary">Zamanlamayı iptal et</SubmitButton>
+            </form>
+            <form action={sendTest.bind(null, issue.id)}>
+              <SubmitButton variant="secondary">Test e-postası gönder</SubmitButton>
+            </form>
+          </div>
+        )}
+        {(issue.status === "sending" || issue.status === "sent") && (
+          <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
+            {[
+              ["Alıcı", stats.recipients],
+              ["Gönderildi", stats.sent],
+              ["Bekliyor", stats.pending],
+              ["Başarısız", stats.failed],
+              ["Teslim edildi", stats.delivered],
+              ["Açıldı", stats.opened],
+              ["Tıklandı", stats.clicked],
+              ["Geri döndü", stats.bounced],
+              ["Şikâyet", stats.complained],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-md bg-gray-50 p-3">
+                <dt className="text-xs text-gray-500">{label}</dt>
+                <dd className="text-lg font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {issue.status === "sending" && (
+          <p className="text-xs text-gray-500">
+            Gönderim sürüyor; sayfayı yenileyerek ilerlemeyi görebilirsiniz.
+          </p>
+        )}
+        {issue.status === "sent" && (
+          <p className="text-xs text-gray-500">
+            Açılma ve tıklama sayıları Resend webhook&apos;u ayarlıysa gelir. Apple Mail gibi
+            istemciler açılmaları olduğundan fazla gösterebilir.
+          </p>
+        )}
+      </section>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
         <section className="space-y-4 rounded-lg bg-white p-6 ring-1 ring-gray-200">

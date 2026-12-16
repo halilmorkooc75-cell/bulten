@@ -3,7 +3,7 @@ import { adminSessions, adminUsers } from "./admin";
 import { issueItems, issues } from "./issues";
 import { rawItems, sources } from "./sources";
 import { stories, storySummaries, storyTags, tags } from "./stories";
-import { emailEvents, subscribers } from "./subscribers";
+import { emailEvents, issueDeliveries, subscribers } from "./subscribers";
 
 export const sourcesRelations = relations(sources, ({ many }) => ({
   rawItems: many(rawItems),
@@ -37,6 +37,7 @@ export const storyTagsRelations = relations(storyTags, ({ one }) => ({
 export const issuesRelations = relations(issues, ({ many }) => ({
   items: many(issueItems),
   emailEvents: many(emailEvents),
+  deliveries: many(issueDeliveries),
 }));
 
 export const issueItemsRelations = relations(issueItems, ({ one }) => ({
@@ -46,6 +47,15 @@ export const issueItemsRelations = relations(issueItems, ({ one }) => ({
 
 export const subscribersRelations = relations(subscribers, ({ many }) => ({
   emailEvents: many(emailEvents),
+  deliveries: many(issueDeliveries),
+}));
+
+export const issueDeliveriesRelations = relations(issueDeliveries, ({ one }) => ({
+  issue: one(issues, { fields: [issueDeliveries.issueId], references: [issues.id] }),
+  subscriber: one(subscribers, {
+    fields: [issueDeliveries.subscriberId],
+    references: [subscribers.id],
+  }),
 }));
 
 export const emailEventsRelations = relations(emailEvents, ({ one }) => ({

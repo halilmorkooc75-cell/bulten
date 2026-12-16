@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, max, notExists, sql } from "drizzle-orm";
 import { schema, type Database, type Transaction } from "@bulten/database";
 
-const { issueItems, issues, stories, storySummaries } = schema;
+const { emailEvents, issueDeliveries, issueItems, issues, stories, storySummaries } = schema;
 
 export type IssueStatus = (typeof schema.issueStatus.enumValues)[number];
 
@@ -157,4 +157,79 @@ async function compactPositions(tx: Transaction, issueId: string) {
     .update(issueItems)
     .set({ position: sql`-${issueItems.position}` })
     .where(eq(issueItems.issueId, issueId));
+}
+
+/** Taslağı zamanlar; worker zamanı gelince gönderir. Geçmiş bir zaman "hemen" demektir. */
+export async function scheduleIssue(db: Database, id: string, when: Date) {
+  await db.transaction(async (tx) => {
+    const issue = await tx.query.issues.findFirst({
+      where: eq(issues.id, id),
+      with: { items: { with: { story: { with: { summaries: true } } } } },
+    });
+    if (!issue) throw new Error("Bülten bulunamadı");
+    if (issue.status !== "draft") throw new Error("Yalnızca taslak bülten zamanlanabilir");
+    if (!issue.items.some((item) => item.story.summaries.length > 0)) {
+      throw new Error("Bültene en az bir haber ekleyin");
+    }
+    await tx
+      .update(issues)
+      .set({ status: "scheduled", scheduledFor: when })
+      .where(and(eq(issues.id, id), eq(issues.status, "draft")));
+  });
+}
+
+/** Zamanlanmış ama henüz gönderime başlanmamış bülteni taslağa geri alır. */
+export async function unscheduleIssue(db: Database, id: string): Promise<boolean> {
+  const rows = await db
+    .update(issues)
+    .set({ status: "draft" })
+    .where(and(eq(issues.id, id), eq(issues.status, "scheduled")))
+    .returning({ id: issues.id });
+  return rows.length > 0;
+}
+
+export interface IssueStats {
+  recipients: number;
+  pending: number;
+  sent: number;
+  failed: number;
+  /** Olay türüne göre benzersiz abone sayısı. */
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+  complained: number;
+}
+
+export async function getIssueStats(db: Database, id: string): Promise<IssueStats> {
+  const deliveries = await db
+    .select({ status: issueDeliveries.status, count: sql<number>`count(*)::int` })
+    .from(issueDeliveries)
+    .where(eq(issueDeliveries.issueId, id))
+    .groupBy(issueDeliveries.status);
+  const events = await db
+    .select({
+      type: emailEvents.type,
+      count: sql<number>`count(distinct ${emailEvents.subscriberId})::int`,
+    })
+    .from(emailEvents)
+    .where(eq(emailEvents.issueId, id))
+    .groupBy(emailEvents.type);
+
+  const by = <T extends string>(rows: { status?: T; type?: T; count: number }[], key: T) =>
+    rows.find((row) => (row.status ?? row.type) === key)?.count ?? 0;
+  const pending = by(deliveries, "pending");
+  const sent = by(deliveries, "sent");
+  const failed = by(deliveries, "failed");
+  return {
+    recipients: pending + sent + failed,
+    pending,
+    sent,
+    failed,
+    delivered: by(events, "delivered"),
+    opened: by(events, "opened"),
+    clicked: by(events, "clicked"),
+    bounced: by(events, "bounced"),
+    complained: by(events, "complained"),
+  };
 }

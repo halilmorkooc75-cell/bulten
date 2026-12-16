@@ -3,9 +3,11 @@ import { sql } from "drizzle-orm";
 import { createDatabase } from "@bulten/database";
 import { ClaudeSummarizer } from "./ai/claude";
 import { ClaudeIntroWriter } from "./ai/intro";
+import { LogMailer, ResendMailer } from "./email/mailer";
 import { env } from "./env";
 import { startIngestJobs } from "./jobs/ingest";
 import { startIssueIntroWorker } from "./jobs/issue-intro";
+import { startSendIssueJobs } from "./jobs/send-issue";
 import { createSummarizeQueue, startSummarizeWorker } from "./jobs/summarize";
 import { startSystemJobs } from "./jobs/system";
 
@@ -57,6 +59,19 @@ if (env.ANTHROPIC_API_KEY) {
   console.warn("[worker] ANTHROPIC_API_KEY yok: haberler toplanır ama özetlenmez.");
 }
 closers.push(() => summarizeQueue.close());
+
+if (env.NODE_ENV === "production" && !(env.RESEND_API_KEY && env.EMAIL_FROM)) {
+  // Üretimde bültenin "gönderildi" sayılıp aslında gitmemesini engelle.
+  throw new Error("Üretimde RESEND_API_KEY ve EMAIL_FROM tanımlı olmalı.");
+}
+const mailer =
+  env.RESEND_API_KEY && env.EMAIL_FROM
+    ? new ResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, env.EMAIL_REPLY_TO)
+    : new LogMailer();
+closers.push((await startSendIssueJobs({ db, connection, mailer, siteUrl: env.SITE_URL })).close);
+if (mailer instanceof LogMailer) {
+  console.warn("[worker] RESEND_API_KEY/EMAIL_FROM yok: bültenler gönderilmez, konsola yazılır.");
+}
 
 console.log("[worker] çalışıyor: veritabanı ve Redis bağlantıları hazır.");
 

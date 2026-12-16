@@ -1,12 +1,13 @@
 import "server-only";
 import { Resend } from "resend";
-import { brand } from "@bulten/email-templates";
+import { brand, renderConfirmSubscription } from "@bulten/email-templates";
 import { parseEnv } from "@bulten/config/env";
 
 interface Mail {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   /** Konsola yazılırken hangi akıştan geldiği. */
   tag: string;
   link: string;
@@ -29,6 +30,7 @@ async function send(mail: Mail): Promise<void> {
     to: mail.to,
     subject: mail.subject,
     text: mail.text,
+    ...(mail.html ? { html: mail.html } : {}),
   });
   if (error) throw new Error(`E-posta gönderilemedi: ${error.message}`);
 }
@@ -44,19 +46,7 @@ export async function sendLoginLink(to: string, link: string): Promise<void> {
 }
 
 export async function sendSubscriptionConfirmation(to: string, link: string): Promise<void> {
-  await send({
-    to,
-    link,
-    tag: "abonelik",
-    subject: `${brand.name} aboneliğinizi onaylayın`,
-    text: [
-      `Merhaba,`,
-      ``,
-      `${brand.name} haftalık yapay zekâ bültenine abone olmak için bu bağlantıyı açıp aboneliğinizi onaylayın (48 saat geçerli):`,
-      ``,
-      link,
-      ``,
-      `Bu isteği siz yapmadıysanız hiçbir şey yapmanız gerekmez; onaylamadığınız sürece size bülten gönderilmez.`,
-    ].join("\n"),
-  });
+  const { SITE_URL } = parseEnv(["SITE_URL"]);
+  const email = await renderConfirmSubscription({ siteUrl: SITE_URL, confirmUrl: link });
+  await send({ to, link, tag: "abonelik", ...email });
 }

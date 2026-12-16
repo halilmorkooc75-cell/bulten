@@ -59,6 +59,16 @@ pnpm admin:add siz@ornek.com "Adınız"
 - Abonelikten çıkış: `/abonelik/cik?token=...` sayfası ve bülten e-postalarının `List-Unsubscribe` başlığı için tek tıkla çıkış adresi `POST /api/abonelik/cik?token=...` (Faz 5'te kullanılacak).
 - `/gizlilik` sayfasındaki aydınlatma metni bir **taslaktır**: yayına almadan önce veri sorumlusu bilgilerini doldurup bir hukukçuya kontrol ettirin.
 
+### Bülten gönderimi
+
+1. **Resend'i ayarlayın:** Resend'de alan adınızı doğrulayın (SPF/DKIM kayıtları), `.env`'e `RESEND_API_KEY` ve `EMAIL_FROM` ekleyin. İsterseniz okur yanıtları için `EMAIL_REPLY_TO`.
+2. **Webhook:** Resend > Webhooks'ta adres olarak `<SITE_URL>/api/webhooks/resend` girin, `email.*` olaylarını seçin ve imza anahtarını `RESEND_WEBHOOK_SECRET` olarak ekleyin. Teslim, açılma, tıklama, geri dönme ve şikâyetler bülten istatistiklerine yazılır. Kalıcı geri dönen ya da spam şikâyeti yapan adreslere bir daha gönderilmez.
+3. **Gönderim:** Admin panelinde bülteni hazırlayıp "Test e-postası gönder" ile kendinize bir kopya yollayın. Sonra kayıtlı zamana zamanlayın ya da "Şimdi gönder"i kullanın. Worker her dakika zamanı gelen bültenleri alır.
+
+Worker gönderime başlarken o anki aktif aboneleri `issue_deliveries` tablosuna yazar ve 100'erli gruplar hâlinde Resend'in toplu gönderim API'siyle gönderir. Her grup sabit bir idempotency anahtarı taşır. Gönderim yarıda kesilirse iş yeniden denenir ve gönderilmiş alıcılar atlanır, yani kimseye iki kez gitmez. Her e-postada aboneye özel çıkış bağlantısı ve Gmail/Outlook'un "Aboneliği iptal et" düğmesi için `List-Unsubscribe` başlıkları vardır.
+
+`RESEND_API_KEY` ya da `EMAIL_FROM` yoksa worker geliştirme ortamında bültenleri göndermez, alıcıları konsola yazar. Üretimde (`NODE_ENV=production`) bu ayarlar olmadan worker açılmaz.
+
 Veritabanı testleri `DATABASE_URL` içindeki veritabanına test verisi yazar; yerelde ayrı bir test veritabanı kullanmanız önerilir.
 
 ## Komutlar
@@ -76,5 +86,5 @@ Veritabanı testleri `DATABASE_URL` içindeki veritabanına test verisi yazar; y
 1. Veritabanı ve proje iskeleti
 2. Haber toplayıcı ve AI özetleme worker'ı
 3. Admin onay ve bülten oluşturma paneli
-4. Web sitesi ve abonelik akışı (bu sürüm)
-5. E-posta gönderim motoru ve otomasyon
+4. Web sitesi ve abonelik akışı
+5. E-posta gönderim motoru ve otomasyon (bu sürüm)

@@ -12,7 +12,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./columns";
-import { emailEventType, sendFrequency, subscriberStatus } from "./enums";
+import { deliveryStatus, emailEventType, sendFrequency, subscriberStatus } from "./enums";
 import { issues } from "./issues";
 
 /** Aboneler. E-posta uygulama tarafında küçük harfe çevrilerek saklanır. */
@@ -60,10 +60,41 @@ export const emailEvents = pgTable(
     url: text("url"),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
     payload: jsonb("payload"),
+    /** Webhook teslimatının kimliği (svix-id); aynı olay iki kez gelirse tek kayıt kalır. */
+    webhookId: text("webhook_id"),
   },
   (t) => [
+    uniqueIndex("email_events_webhook_id_key").on(t.webhookId),
     index("email_events_issue_type_idx").on(t.issueId, t.type),
     index("email_events_subscriber_idx").on(t.subscriberId),
     index("email_events_provider_message_idx").on(t.providerMessageId),
+  ],
+);
+
+/**
+ * Bir bültenin her aboneye gönderimi. Gönderim başlarken o anki aktif
+ * aboneler buraya yazılır; worker yarıda kesilirse kaldığı yerden devam eder
+ * ve kimseye iki kez gönderilmez.
+ */
+export const issueDeliveries = pgTable(
+  "issue_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    subscriberId: uuid("subscriber_id")
+      .notNull()
+      .references(() => subscribers.id, { onDelete: "cascade" }),
+    status: deliveryStatus("status").notNull().default("pending"),
+    providerMessageId: text("provider_message_id"),
+    error: text("error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("issue_deliveries_issue_subscriber_key").on(t.issueId, t.subscriberId),
+    index("issue_deliveries_issue_status_idx").on(t.issueId, t.status),
+    index("issue_deliveries_provider_message_idx").on(t.providerMessageId),
   ],
 );
