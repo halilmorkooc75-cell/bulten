@@ -80,11 +80,11 @@ Platform tamamen ücretsiz katmanlarla çalışacak şekilde ayarlıdır:
 | Web sitesi ve `/admin` | Vercel (Hobby)             | Ticari olmayan kullanım                          |
 | Veritabanı             | Neon (Free)                | 1 GB depolama; `vector` ve `pg_trgm` eklentileri |
 | Kuyruk                 | Upstash Redis (Free)       | Ayda 500 bin komut                               |
-| Worker                 | GitHub Actions, saatte bir | Özel repoda ayda 2.000 dakika                    |
+| Worker                 | GitHub Actions, iki saatte bir | Özel repoda ayda 2.000 dakika                    |
 | Haber özetleri         | Google Gemini (ücretsiz)   | Günlük istek sınırı; özetler 15'erli gruplanır   |
 | Bülten e-postası       | Resend (Free)              | Günde 100, ayda 3.000 e-posta; alan adı gerekir  |
 
-Worker sürekli açık bir sunucu yerine `.github/workflows/worker.yml` ile saatte bir `pnpm worker:once` olarak çalışır: kaynakları tarar, en fazla 45 hikâyeyi özetler, panelden istenen işleri (Gemini giriş taslağı, test e-postası) yapar ve zamanı gelen bültenleri gönderir. Bu yüzden paneldeki "Giriş yazısını yazsın" ve "Test e-postası gönder" düğmelerinin sonucu bir sonraki çalışmada (en geç bir saat) gelir. Her çalışma başında `pnpm db:release` veritabanını günceller, kaynak listesini tamamlar ve `ADMIN_EMAIL` adresini editör olarak ekler.
+Worker sürekli açık bir sunucu yerine `.github/workflows/worker.yml` ile iki saatte bir `pnpm worker:once` olarak çalışır: kaynakları tarar, en fazla 45 hikâyeyi özetler, panelden istenen işleri (Gemini giriş taslağı, test e-postası) yapar ve zamanı gelen bültenleri gönderir. Bu yüzden paneldeki "Giriş yazısını yazsın" ve "Test e-postası gönder" düğmelerinin sonucu bir sonraki çalışmada (en geç iki saat) gelir. Beklemek istemezseniz GitHub'da Actions → Worker → "Run workflow" ile hemen çalıştırabilirsiniz. Her çalışma başında `pnpm db:release` veritabanını günceller, kaynak listesini tamamlar ve `ADMIN_EMAIL` adresini editör olarak ekler.
 
 **GitHub > Settings > Secrets and variables > Actions** altına eklenecek secret'lar:
 
@@ -99,7 +99,7 @@ Worker sürekli açık bir sunucu yerine `.github/workflows/worker.yml` ile saat
 
 Vercel'de proje kök klasörü `apps/web` seçilir; ortam değişkenleri `DATABASE_URL`, `REDIS_URL`, `SITE_URL` ve e-posta için `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET`.
 
-`GEMINI_API_KEY` yoksa ve `ANTHROPIC_API_KEY` varsa özetler Claude ile yapılır. Gemini modelleri `GEMINI_MODEL` (varsayılan `gemini-3.5-flash-lite`) ve `GEMINI_INTRO_MODEL` (varsayılan `gemini-3.8-flash`) ile, saatlik özet sayısı `MAX_SUMMARIES_PER_RUN` ve grup boyutu `SUMMARY_BATCH_SIZE` ile değiştirilebilir. Gemini ücretsiz katmanda maliyet 0 olarak kaydedilir.
+`GEMINI_API_KEY` yoksa ve `ANTHROPIC_API_KEY` varsa özetler Claude ile yapılır. Gemini modelleri `GEMINI_MODEL` (varsayılan `gemini-3.5-flash-lite`) ve `GEMINI_INTRO_MODEL` (varsayılan `gemini-3.8-flash`) ile, çalışma başına özet sayısı `MAX_SUMMARIES_PER_RUN` ve grup boyutu `SUMMARY_BATCH_SIZE` ile değiştirilebilir. Gemini ücretsiz katmanda maliyet 0 olarak kaydedilir.
 
 ## Komutlar
 
@@ -108,7 +108,7 @@ Vercel'de proje kök klasörü `apps/web` seçilir; ortam değişkenleri `DATABA
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | Tüm paketlerde kontrol (veritabanı testleri `DATABASE_URL` ister) |
 | `pnpm build`                                 | Web uygulamasını derler                                           |
 | `pnpm db:release`                            | Canlı veritabanını günceller (migration + seed + `ADMIN_EMAIL`)   |
-| `pnpm worker:once`                           | Worker'ı tek sefer çalıştırır (ücretsiz kurulumda saatlik görev)  |
+| `pnpm worker:once`                           | Worker'ı tek sefer çalıştırır (ücretsiz kurulumda zamanlanmış görev)  |
 | `pnpm db:generate`                           | Şema değişikliğinden yeni migration üretir                        |
 | `pnpm db:studio`                             | Veritabanını tarayıcıda gezmek için Drizzle Studio                |
 | `pnpm admin:add <e-posta> ["Ad"]`            | Admin paneline giriş yapabilecek bir editör ekler                 |
