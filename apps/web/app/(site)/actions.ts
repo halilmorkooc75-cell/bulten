@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { sendSubscriptionConfirmation } from "@/lib/mail";
+import { sendSubscriptionConfirmation, subscriptionsOpen } from "@/lib/mail";
 import { clientIp, siteUrl } from "@/lib/site/request";
 import { confirmSubscription, normalizeEmail, subscribe, unsubscribe } from "@/lib/subscribers";
 
@@ -20,6 +20,10 @@ export async function subscribeAction(
 ): Promise<SubscribeState> {
   // Botlar için gizli alan: insanlar görmez, doldurulmuşsa sessizce başarılı say.
   if (String(formData.get("website") ?? "")) return { sent: true };
+
+  if (!subscriptionsOpen()) {
+    return { error: "E-posta bülteni henüz başlamadı. Lütfen daha sonra tekrar deneyin." };
+  }
 
   const email = emailSchema.safeParse(normalizeEmail(String(formData.get("email") ?? "")));
   if (!email.success) return { error: "Geçerli bir e-posta adresi girin." };

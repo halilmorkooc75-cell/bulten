@@ -13,6 +13,20 @@ interface Mail {
   link: string;
 }
 
+/** E-posta servisi (Resend anahtarı ve gönderen adresi) ayarlı mı. */
+export function emailEnabled(): boolean {
+  const { RESEND_API_KEY, EMAIL_FROM } = parseEnv(["RESEND_API_KEY", "EMAIL_FROM"]);
+  return Boolean(RESEND_API_KEY && EMAIL_FROM);
+}
+
+/**
+ * Abonelik formu açık mı. Canlıda yalnız e-posta servisi ayarlıysa; yerel
+ * geliştirmede her zaman (onay bağlantısı konsola yazılır).
+ */
+export function subscriptionsOpen(): boolean {
+  return emailEnabled() || process.env.NODE_ENV !== "production";
+}
+
 /**
  * İşlemsel e-posta gönderir. RESEND_API_KEY ve EMAIL_FROM tanımlı değilse
  * (yerel geliştirme) e-posta yerine bağlantı sunucu konsoluna yazılır.
