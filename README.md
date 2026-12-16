@@ -101,6 +101,8 @@ Vercel'de proje kök klasörü `apps/web` seçilir; ortam değişkenleri `DATABA
 
 `GEMINI_API_KEY` yoksa ve `ANTHROPIC_API_KEY` varsa özetler Claude ile yapılır. Gemini modelleri `GEMINI_MODEL` (varsayılan `gemini-3.5-flash-lite`) ve `GEMINI_INTRO_MODEL` (varsayılan `gemini-3.8-flash`) ile, çalışma başına özet sayısı `MAX_SUMMARIES_PER_RUN` ve grup boyutu `SUMMARY_BATCH_SIZE` ile değiştirilebilir. Gemini ücretsiz katmanda maliyet 0 olarak kaydedilir.
 
+Özetlenen haberler varsayılan olarak editör onayı beklemeden sitede yayınlanır (`AUTO_PUBLISH=true`). Editör istemediği haberi panelden reddederek siteden kaldırabilir. Onaylı akışa dönmek için GitHub'da Actions değişkeni ya da secret olarak `AUTO_PUBLISH=false` verin.
+
 ## Komutlar
 
 | Komut                                        | Açıklama                                                             |

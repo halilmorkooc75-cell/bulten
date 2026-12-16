@@ -34,6 +34,7 @@ jobs:
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       EMAIL_REPLY_TO: ${{ secrets.EMAIL_REPLY_TO }}
+      AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH || 'true' }}
       LLM_DAILY_BUDGET_USD: ${{ vars.LLM_DAILY_BUDGET_USD || '2' }}
     steps:
       - name: Ayarları kontrol et

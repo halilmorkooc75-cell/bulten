@@ -40,6 +40,7 @@ if (ai) {
       queue: summarizeQueue,
       summarizer,
       dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
+      autoPublish: env.AUTO_PUBLISH,
     }).close,
   );
   closers.push(

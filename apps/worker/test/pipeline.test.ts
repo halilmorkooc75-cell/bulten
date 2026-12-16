@@ -186,6 +186,25 @@ describe.skipIf(!url)("ingest and summarize pipeline", () => {
     expect(summarizer.calls).toHaveLength(1);
   });
 
+  it("publishes a summarized story right away when autoPublish is on", async () => {
+    const { newStoryIds } = await ingestItems(
+      conn.db,
+      blog,
+      [{ url: `https://example.com/${run}/auto-publish`, title: `${uniq()} auto publish` }],
+      now,
+    );
+    const storyId = newStoryIds[0]!;
+    const outcome = await summarizeStory(conn.db, new FakeSummarizer(), storyId, {
+      dailyBudgetUsd: 1000,
+      autoPublish: true,
+      now,
+    });
+    expect(outcome.status).toBe("summarized");
+    const story = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, storyId) });
+    expect(story?.status).toBe("approved");
+    expect(story?.publishedAt?.getTime()).toBe(now.getTime());
+  });
+
   it("stops at the daily budget", async () => {
     const { newStoryIds } = await ingestItems(
       conn.db,

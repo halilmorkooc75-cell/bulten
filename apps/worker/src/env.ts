@@ -11,6 +11,7 @@ export const env = parseEnv([
   "SUMMARY_MODEL",
   "INTRO_MODEL",
   "LLM_DAILY_BUDGET_USD",
+  "AUTO_PUBLISH",
   "FETCH_INTERVAL_MINUTES",
   "SITE_URL",
   "RESEND_API_KEY",
