@@ -11,6 +11,8 @@ const PRICES: Record<string, { input: number; output: number }> = {
 const FALLBACK = { input: 10, output: 50 };
 
 export function costUsd(model: string, inputTokens: number, outputTokens: number): number {
+  // Gemini ücretsiz katmanda kullanılır; ücretli plana geçilirse buraya fiyat eklenmeli.
+  if (model.startsWith("gemini-")) return 0;
   const price = PRICES[model] ?? FALLBACK;
   return (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
 }

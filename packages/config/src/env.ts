@@ -19,6 +19,12 @@ const fields = {
   LLM_DAILY_BUDGET_USD: z.coerce.number().positive().default(2),
   /** Kaynakların kaç dakikada bir taranacağı. */
   FETCH_INTERVAL_MINUTES: z.coerce.number().int().min(5).default(30),
+  /** Google Gemini anahtarı (ücretsiz katman). Tanımlıysa özetler Claude yerine Gemini ile yapılır. */
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  /** Haber özetleri için Gemini modeli. */
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  /** Bülten giriş yazısı için Gemini modeli. */
+  GEMINI_INTRO_MODEL: z.string().min(1).default("gemini-3.8-flash"),
   RESEND_API_KEY: z.string().min(1).optional(),
   /** Giden e-postaların gönderen adresi, ör. "Bülten <bulten@ornek.com>". */
   EMAIL_FROM: z.string().min(3).optional(),

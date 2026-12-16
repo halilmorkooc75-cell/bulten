@@ -1,4 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { Queue, type Job } from "bullmq";
 import {
@@ -9,14 +8,13 @@ import {
   type SendIssueJobData,
 } from "@bulten/config/queues";
 import { createDatabase, schema } from "@bulten/database";
-import { ClaudeSummarizer } from "./ai/claude";
-import { ClaudeIntroWriter } from "./ai/intro";
+import { createAiProvider } from "./ai/provider";
 import { ResendMailer, type Mailer } from "./email/mailer";
 import { env } from "./env";
 import { fetchSource, SUMMARIZE_DELAY_MS } from "./jobs/ingest";
 import { writeIssueIntro } from "./pipeline/intro";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
-import { summarizeStory } from "./pipeline/summarize";
+import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize";
 
 /**
  * Ücretsiz barındırma için tek seferlik çalışma: sürekli açık bir sunucu
@@ -28,7 +26,13 @@ import { summarizeStory } from "./pipeline/summarize";
  * işleri okumak için kullanır; böylece ücretsiz Redis kotası aşılmaz.
  */
 
-const MAX_SUMMARIES_PER_RUN = Number(process.env.MAX_SUMMARIES_PER_RUN ?? 40);
+/**
+ * Ücretsiz katmanın günlük istek sınırına sığmak için: saatte en çok bu kadar
+ * hikâye, toplu destekleyen sağlayıcıda SUMMARY_BATCH_SIZE'lık gruplarla
+ * (varsayılan 45 hikâye = saatte 3 istek, günde ~72 istek).
+ */
+const MAX_SUMMARIES_PER_RUN = Number(process.env.MAX_SUMMARIES_PER_RUN || 45);
+const SUMMARY_BATCH_SIZE = Number(process.env.SUMMARY_BATCH_SIZE || 15);
 /** Bundan eski, hâlâ özetlenmemiş hikâyelerle uğraşılmaz. */
 const SUMMARY_LOOKBACK_MS = 3 * 86_400_000;
 
@@ -36,9 +40,8 @@ const { db, close: closeDb } = createDatabase(env.DATABASE_URL, { max: 4 });
 const connection = { url: env.REDIS_URL, maxRetriesPerRequest: null };
 const started = Date.now();
 
-const anthropic = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null;
-const summarizer = anthropic ? new ClaudeSummarizer(anthropic, env.SUMMARY_MODEL) : null;
-const introWriter = anthropic ? new ClaudeIntroWriter(anthropic, env.INTRO_MODEL) : null;
+const ai = createAiProvider(env);
+const introWriter = ai?.introWriter ?? null;
 const mailer: Mailer | null =
   env.RESEND_API_KEY && env.EMAIL_FROM
     ? new ResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, env.EMAIL_REPLY_TO)
@@ -72,7 +75,7 @@ async function ingest() {
 }
 
 async function summarize() {
-  if (!summarizer) {
+  if (!ai) {
     console.warn("[summarize] yapay zekâ anahtarı yok: özetleme atlandı.");
     return;
   }
@@ -91,10 +94,25 @@ async function summarize() {
     .orderBy(desc(schema.stories.importanceScore), asc(schema.stories.firstSeenAt))
     .limit(MAX_SUMMARIES_PER_RUN);
 
+  if (ai.batchSummarizer) {
+    const report = await summarizeStoriesInBatches(
+      db,
+      ai.batchSummarizer,
+      pending.map((row) => row.id),
+      { dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD, batchSize: SUMMARY_BATCH_SIZE },
+    );
+    console.log(
+      `[summarize] ${ai.name}: ${report.summarized}/${pending.length} hikâye özetlendi` +
+        (report.failed ? `, ${report.failed} başarısız` : "") +
+        (report.stoppedEarly ? ` (durdu: ${report.stoppedEarly}, kalanlar sonraki çalışmada)` : ""),
+    );
+    return;
+  }
+
   let done = 0;
   for (const { id } of pending) {
     try {
-      const outcome = await summarizeStory(db, summarizer, id, {
+      const outcome = await summarizeStory(db, ai.summarizer, id, {
         dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
       });
       if (outcome.status === "skipped" && outcome.reason === "budget_exceeded") {
@@ -106,7 +124,7 @@ async function summarize() {
       console.warn(`[summarize] ${id}: ${(error as Error).message}`);
     }
   }
-  console.log(`[summarize] ${done}/${pending.length} hikâye özetlendi`);
+  console.log(`[summarize] ${ai.name}: ${done}/${pending.length} hikâye özetlendi`);
 }
 
 /** Panelin bıraktığı bekleyen işleri sırayla alır, işler ve kuyruktan siler. */
