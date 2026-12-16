@@ -33,4 +33,15 @@ describe("parseEnv", () => {
     });
     expect(env).toEqual({ SITE_URL: "http://localhost:3000" });
   });
+
+  it("accepts a whole copied .env line as the value", () => {
+    const env = parseEnv(["REDIS_URL", "DATABASE_URL"], {
+      REDIS_URL: ' REDIS_URL="rediss://default:pw@host.upstash.io:6379"\n',
+      DATABASE_URL: "'postgresql://u:p@host/db?sslmode=require'",
+    });
+    expect(env).toEqual({
+      REDIS_URL: "rediss://default:pw@host.upstash.io:6379",
+      DATABASE_URL: "postgresql://u:p@host/db?sslmode=require",
+    });
+  });
 });

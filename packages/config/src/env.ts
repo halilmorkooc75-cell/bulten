@@ -37,6 +37,18 @@ const fields = {
 type Fields = typeof fields;
 type Key = keyof Fields;
 
+/**
+ * Servis panellerinin "kopyala" düğmesi bazen satırın tamamını verir
+ * (ör. REDIS_URL="rediss://..."). Değer kendi adıyla başlıyorsa yalnızca
+ * tırnak içindeki kısım alınır; baştaki/sondaki boşluklar atılır.
+ */
+function unwrap(key: string, value: string): string {
+  let v = value.trim();
+  if (v.startsWith(`${key}=`)) v = v.slice(key.length + 1).trim();
+  const quoted = /^(["'])(.*)\1$/.exec(v);
+  return quoted ? quoted[2]! : v;
+}
+
 export function parseEnv<K extends Key>(
   keys: readonly K[],
   source: Record<string, string | undefined> = process.env,
@@ -44,7 +56,11 @@ export function parseEnv<K extends Key>(
   const shape = Object.fromEntries(keys.map((key) => [key, fields[key]])) as Pick<Fields, K>;
   // Boş bırakılmış değişken (ör. tanımlanmamış bir GitHub secret'ı "" gelir) tanımsız sayılır.
   const cleaned = Object.fromEntries(
-    Object.entries(source).filter(([, value]) => value !== undefined && value.trim() !== ""),
+    Object.entries(source)
+      .filter(
+        (entry): entry is [string, string] => entry[1] !== undefined && entry[1].trim() !== "",
+      )
+      .map(([key, value]) => [key, unwrap(key, value)]),
   );
   const result = z.object(shape).safeParse(cleaned);
   if (!result.success) {
