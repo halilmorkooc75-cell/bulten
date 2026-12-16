@@ -1,0 +1,56 @@
+# Ücretsiz barındırmada worker: saatte bir çalışır, haberleri toplar,
+# özetler, panelden gelen işleri yapar, zamanı gelen bülteni gönderir.
+# Ayarlar: GitHub > Settings > Secrets and variables > Actions.
+name: Worker
+
+on:
+  schedule:
+    # Her saat başını 7 geçe (GitHub saat başlarında yoğun olur).
+    - cron: "7 * * * *"
+  # Actions sekmesinden "Run workflow" ile elle çalıştırmak için.
+  workflow_dispatch:
+
+# Bir çalışma bitmeden yenisi başlamasın.
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_ENV: production
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      REDIS_URL: ${{ secrets.REDIS_URL }}
+      SITE_URL: ${{ secrets.SITE_URL }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_REPLY_TO: ${{ secrets.EMAIL_REPLY_TO }}
+      LLM_DAILY_BUDGET_USD: ${{ vars.LLM_DAILY_BUDGET_USD || '2' }}
+    steps:
+      - name: Ayarları kontrol et
+        run: |
+          missing=""
+          for name in DATABASE_URL REDIS_URL SITE_URL; do
+            [ -z "${!name}" ] && missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Eksik GitHub secret:$missing"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Veritabanı tablolarını günceller, kaynak listesini ve editörü ekler (tekrar çalışması güvenli).
+      - run: pnpm db:release
+      - run: pnpm worker:once

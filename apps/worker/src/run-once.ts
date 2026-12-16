@@ -1,0 +1,175 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { Queue, type Job } from "bullmq";
+import {
+  ISSUE_INTRO_QUEUE,
+  SEND_ISSUE_QUEUE,
+  SEND_TEST_JOB,
+  type IssueIntroJobData,
+  type SendIssueJobData,
+} from "@bulten/config/queues";
+import { createDatabase, schema } from "@bulten/database";
+import { ClaudeSummarizer } from "./ai/claude";
+import { ClaudeIntroWriter } from "./ai/intro";
+import { ResendMailer, type Mailer } from "./email/mailer";
+import { env } from "./env";
+import { fetchSource, SUMMARIZE_DELAY_MS } from "./jobs/ingest";
+import { writeIssueIntro } from "./pipeline/intro";
+import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
+import { summarizeStory } from "./pipeline/summarize";
+
+/**
+ * Ücretsiz barındırma için tek seferlik çalışma: sürekli açık bir sunucu
+ * yerine zamanlanmış bir görev (ör. GitHub Actions) bunu saatte bir çağırır.
+ *
+ * Sırasıyla: kaynakları tarar, bekleyen hikâyeleri özetler, admin panelinin
+ * kuyruğa bıraktığı işleri (giriş yazısı, test e-postası) yapar ve zamanı
+ * gelen bültenleri gönderir. Sonra kapanır. Redis'i yalnızca panelden gelen
+ * işleri okumak için kullanır; böylece ücretsiz Redis kotası aşılmaz.
+ */
+
+const MAX_SUMMARIES_PER_RUN = Number(process.env.MAX_SUMMARIES_PER_RUN ?? 40);
+/** Bundan eski, hâlâ özetlenmemiş hikâyelerle uğraşılmaz. */
+const SUMMARY_LOOKBACK_MS = 3 * 86_400_000;
+
+const { db, close: closeDb } = createDatabase(env.DATABASE_URL, { max: 4 });
+const connection = { url: env.REDIS_URL, maxRetriesPerRequest: null };
+const started = Date.now();
+
+const anthropic = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null;
+const summarizer = anthropic ? new ClaudeSummarizer(anthropic, env.SUMMARY_MODEL) : null;
+const introWriter = anthropic ? new ClaudeIntroWriter(anthropic, env.INTRO_MODEL) : null;
+const mailer: Mailer | null =
+  env.RESEND_API_KEY && env.EMAIL_FROM
+    ? new ResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, env.EMAIL_REPLY_TO)
+    : null;
+
+async function step(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+  } catch (error) {
+    // Bir adımın hatası diğerlerini durdurmasın; görev yine de başarısız sayılır.
+    process.exitCode = 1;
+    console.error(`[run-once] ${name} başarısız:`, error);
+  }
+}
+
+async function ingest() {
+  const active = await db.query.sources.findMany({ where: eq(schema.sources.isActive, true) });
+  const noQueue = { add: async () => undefined as never };
+  let newStories = 0;
+  await Promise.all(
+    active.map(async (source) => {
+      try {
+        const result = await fetchSource({ db, summarizeQueue: noQueue }, source.id);
+        if (!result.skipped) newStories += result.newStoryIds.length;
+      } catch (error) {
+        console.warn(`[ingest] ${source.slug}: ${(error as Error).message}`);
+      }
+    }),
+  );
+  console.log(`[ingest] ${active.length} kaynak tarandı, ${newStories} yeni hikâye`);
+}
+
+async function summarize() {
+  if (!summarizer) {
+    console.warn("[summarize] yapay zekâ anahtarı yok: özetleme atlandı.");
+    return;
+  }
+  const now = new Date();
+  const pending = await db
+    .select({ id: schema.stories.id })
+    .from(schema.stories)
+    .where(
+      and(
+        eq(schema.stories.status, "new"),
+        // Diğer kaynakların da aynı haberi getirmesi için kısa bir bekleme.
+        lte(schema.stories.firstSeenAt, new Date(now.getTime() - SUMMARIZE_DELAY_MS)),
+        gte(schema.stories.firstSeenAt, new Date(now.getTime() - SUMMARY_LOOKBACK_MS)),
+      ),
+    )
+    .orderBy(desc(schema.stories.importanceScore), asc(schema.stories.firstSeenAt))
+    .limit(MAX_SUMMARIES_PER_RUN);
+
+  let done = 0;
+  for (const { id } of pending) {
+    try {
+      const outcome = await summarizeStory(db, summarizer, id, {
+        dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
+      });
+      if (outcome.status === "skipped" && outcome.reason === "budget_exceeded") {
+        console.warn("[summarize] günlük bütçe doldu, kalanlar sonraki çalışmaya kaldı");
+        break;
+      }
+      if (outcome.status === "summarized") done++;
+    } catch (error) {
+      console.warn(`[summarize] ${id}: ${(error as Error).message}`);
+    }
+  }
+  console.log(`[summarize] ${done}/${pending.length} hikâye özetlendi`);
+}
+
+/** Panelin bıraktığı bekleyen işleri sırayla alır, işler ve kuyruktan siler. */
+async function drain<T>(name: string, handle: (job: Job<T>) => Promise<void>) {
+  const queue = new Queue<T>(name, { connection });
+  try {
+    const jobs = await queue.getJobs(["waiting", "prioritized", "delayed"]);
+    for (const job of jobs) {
+      try {
+        await handle(job);
+      } catch (error) {
+        console.warn(`[${name}] ${job.id}: ${(error as Error).message}`);
+      }
+      await job.remove();
+    }
+  } finally {
+    await queue.close();
+  }
+}
+
+async function panelJobs() {
+  await drain<IssueIntroJobData>(ISSUE_INTRO_QUEUE, async (job) => {
+    if (!introWriter) return console.warn("[issue-intro] yapay zekâ anahtarı yok, atlandı");
+    const outcome = await writeIssueIntro(db, introWriter, job.data.issueId, {
+      dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
+    });
+    console.log(`[issue-intro] ${job.data.issueId}: ${outcome.status}`);
+  });
+  await drain<SendIssueJobData>(SEND_ISSUE_QUEUE, async (job) => {
+    if (job.name !== SEND_TEST_JOB || !job.data.testRecipient) return;
+    if (!mailer) return console.warn("[send-issue] e-posta ayarlı değil, test atlandı");
+    const sent = await sendTestIssue(db, mailer, job.data.issueId, job.data.testRecipient, {
+      siteUrl: env.SITE_URL,
+    });
+    console.log(`[send-issue] test e-postası: ${sent ? "gönderildi" : "haber yok"}`);
+  });
+}
+
+async function sendDue() {
+  if (!mailer) {
+    // Alan adı/Resend ayarlanana kadar bültenler "zamanlandı" durumunda bekler.
+    console.warn("[send-issue] RESEND_API_KEY/EMAIL_FROM yok: bülten gönderimi atlandı.");
+    return;
+  }
+  await claimDueIssues(db);
+  // Önceki çalışmada yarıda kalanlar da dahil "gönderiliyor" olan her bülten.
+  const sending = await db
+    .select({ id: schema.issues.id })
+    .from(schema.issues)
+    .where(eq(schema.issues.status, "sending"));
+  for (const { id } of sending) {
+    const outcome = await sendIssue(db, mailer, id, { siteUrl: env.SITE_URL, batchDelayMs: 600 });
+    console.log(`[send-issue] ${id}: ${JSON.stringify(outcome)}`);
+  }
+}
+
+try {
+  await db.execute(sql`select 1`);
+  await step("panel işleri", panelJobs);
+  await step("bülten gönderimi", sendDue);
+  await step("toplama", ingest);
+  await step("özetleme", summarize);
+} finally {
+  await closeDb();
+  console.log(`[run-once] bitti (${Math.round((Date.now() - started) / 1000)} sn)`);
+}

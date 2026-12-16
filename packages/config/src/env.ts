@@ -36,7 +36,11 @@ export function parseEnv<K extends Key>(
   source: Record<string, string | undefined> = process.env,
 ): z.infer<z.ZodObject<Pick<Fields, K>>> {
   const shape = Object.fromEntries(keys.map((key) => [key, fields[key]])) as Pick<Fields, K>;
-  const result = z.object(shape).safeParse(source);
+  // Boş bırakılmış değişken (ör. tanımlanmamış bir GitHub secret'ı "" gelir) tanımsız sayılır.
+  const cleaned = Object.fromEntries(
+    Object.entries(source).filter(([, value]) => value !== undefined && value.trim() !== ""),
+  );
+  const result = z.object(shape).safeParse(cleaned);
   if (!result.success) {
     const problems = result.error.issues
       .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)

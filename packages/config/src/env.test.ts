@@ -24,4 +24,13 @@ describe("parseEnv", () => {
   it("rejects a missing required value", () => {
     expect(() => parseEnv(["DATABASE_URL"], {})).toThrow(/DATABASE_URL/);
   });
+
+  it("treats empty values as unset", () => {
+    const env = parseEnv(["RESEND_API_KEY", "EMAIL_REPLY_TO", "SITE_URL"], {
+      RESEND_API_KEY: "",
+      EMAIL_REPLY_TO: "  ",
+      SITE_URL: "",
+    });
+    expect(env).toEqual({ SITE_URL: "http://localhost:3000" });
+  });
 });

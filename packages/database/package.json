@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "admin:add": "tsx --env-file-if-exists=../../.env src/admin-add.ts"
+    "admin:add": "tsx --env-file-if-exists=../../.env src/admin-add.ts",
+    "db:release": "tsx --env-file-if-exists=../../.env src/release.ts"
   },
   "dependencies": {
     "@bulten/config": "workspace:*",
