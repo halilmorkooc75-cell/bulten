@@ -1,0 +1,30 @@
+{
+  "name": "bulten",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @bulten/database db:generate",
+    "db:migrate": "pnpm --filter @bulten/database db:migrate",
+    "db:seed": "pnpm --filter @bulten/database db:seed",
+    "db:studio": "pnpm --filter @bulten/database db:studio",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.0.0",
+    "prettier": "^3.6.2",
+    "turbo": "^2.11.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

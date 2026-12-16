@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { parseEnv } from "./env";
+
+describe("parseEnv", () => {
+  it("returns only the requested keys", () => {
+    const env = parseEnv(["DATABASE_URL"], {
+      DATABASE_URL: "postgres://u:p@localhost:5432/db",
+      REDIS_URL: "redis://localhost:6379",
+    });
+    expect(env).toEqual({ DATABASE_URL: "postgres://u:p@localhost:5432/db" });
+  });
+
+  it("applies defaults", () => {
+    const env = parseEnv(["NODE_ENV", "SITE_URL"], {});
+    expect(env).toEqual({ NODE_ENV: "development", SITE_URL: "http://localhost:3000" });
+  });
+
+  it("rejects a wrong protocol with a readable message", () => {
+    expect(() => parseEnv(["REDIS_URL"], { REDIS_URL: "http://localhost:6379" })).toThrow(
+      /REDIS_URL/,
+    );
+  });
+
+  it("rejects a missing required value", () => {
+    expect(() => parseEnv(["DATABASE_URL"], {})).toThrow(/DATABASE_URL/);
+  });
+});
