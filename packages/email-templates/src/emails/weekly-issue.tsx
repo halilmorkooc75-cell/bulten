@@ -58,7 +58,13 @@ export function WeeklyIssueEmail({
       <Text style={{ ...muted, fontSize: 13, margin: 0 }}>Sayı {issue.number}</Text>
       <Heading
         as="h1"
-        style={{ color: "#000000", fontSize: 26, fontWeight: 700, lineHeight: "32px", margin: "4px 0 16px" }}
+        style={{
+          color: "#000000",
+          fontSize: 26,
+          fontWeight: 700,
+          lineHeight: "32px",
+          margin: "4px 0 16px",
+        }}
       >
         {issue.title}
       </Heading>
@@ -76,7 +82,10 @@ export function WeeklyIssueEmail({
             paddingTop: 8,
           }}
         >
-          <Heading as="h2" style={{ fontSize: 18, fontWeight: 700, lineHeight: "24px", margin: "16px 0 8px" }}>
+          <Heading
+            as="h2"
+            style={{ fontSize: 18, fontWeight: 700, lineHeight: "24px", margin: "16px 0 8px" }}
+          >
             <Link href={story.url} style={{ color: "#000000", textDecoration: "none" }}>
               {story.title}
             </Link>

@@ -60,7 +60,9 @@ export default async function StoryPage({ params }: Params) {
       />
       <header className="space-y-3">
         <p className="text-sm text-gray-500">{formatLongDate(story.publishedAt)}</p>
-        <h1 className="text-3xl font-bold leading-tight tracking-tight text-black">{summary.title}</h1>
+        <h1 className="text-3xl font-bold leading-tight tracking-tight text-black">
+          {summary.title}
+        </h1>
         <CategoryPills story={story} />
       </header>
       <section className="space-y-2">

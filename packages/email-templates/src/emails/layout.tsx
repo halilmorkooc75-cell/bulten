@@ -14,7 +14,8 @@ import {
 import type { ReactNode } from "react";
 import { brand } from "../brand";
 
-const font = '"Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const font =
+  '"Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
 export function EmailLayout({
   preview,
