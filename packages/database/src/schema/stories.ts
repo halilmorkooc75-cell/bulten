@@ -6,6 +6,7 @@ import {
   pgTable,
   primaryKey,
   real,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -28,7 +29,10 @@ export const stories = pgTable(
     primaryUrl: text("primary_url").notNull(),
     status: storyStatus("status").notNull().default("new"),
     importanceScore: real("importance_score").notNull().default(0),
+    /** Hikâyeyi anlatan farklı kaynak sayısı. */
     sourceCount: integer("source_count").notNull().default(1),
+    /** LLM'in özetlerken verdiği 1-5 arası önem notu; önem puanının bir girdisi. */
+    llmImportance: smallint("llm_importance"),
     embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     /** Web sitesinde yayınlandığı an (editör onayından sonra). */

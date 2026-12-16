@@ -1,0 +1,43 @@
+export const CATEGORY_SLUGS = [
+  "llm",
+  "gorsel-video-ai",
+  "acik-kaynak",
+  "arastirma",
+  "araclar",
+  "diger",
+] as const;
+
+export type CategorySlug = (typeof CATEGORY_SLUGS)[number];
+
+export interface SummaryInput {
+  /** Aynı hikâyeyi anlatan kayıtlar; en güvenilir kaynak önce. */
+  items: {
+    sourceName: string;
+    title: string;
+    url: string;
+    content?: string | null;
+  }[];
+}
+
+export interface SummaryOutput {
+  title: string;
+  whatHappened: string;
+  whyItMatters: string;
+  categories: CategorySlug[];
+  /** 1 (önemsiz) - 5 (sektörü etkileyen gelişme) */
+  importance: number;
+}
+
+export interface SummaryResult {
+  output: SummaryOutput;
+  model: string;
+  usage: { inputTokens: number; outputTokens: number };
+}
+
+/** Özetleme sağlayıcısı. Claude dışında bir sağlayıcıya geçiş yalnızca yeni bir uygulama ister. */
+export interface Summarizer {
+  readonly model: string;
+  summarize(input: SummaryInput): Promise<SummaryResult>;
+}
+
+export class SummaryRejectedError extends Error {}

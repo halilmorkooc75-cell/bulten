@@ -15,8 +15,8 @@ export const CATEGORY_SEED: NewTag[] = [
 ];
 
 /**
- * Başlangıç kaynak listesi. RSS adresleri Faz 2'de toplayıcı yazılırken tek
- * tek doğrulanacak; çalışmayan bir adres `is_active = false` yapılır.
+ * Başlangıç kaynak listesi. Adresler Aralık 2026'da gerçek isteklerle denendi;
+ * çalışmayanlar `isActive: false` ile kapalı başlar.
  */
 export const SOURCE_SEED: NewSource[] = [
   // Resmi duyurular ve araştırma laboratuvarları
@@ -85,11 +85,14 @@ export const SOURCE_SEED: NewSource[] = [
     trustScore: 70,
   },
   {
+    // The Verge ve VentureBeat otomatik istekleri engelliyor (Aralık 2026'da 403 ve 429).
+    // Panelden açılabilir; gerekirse ileride farklı bir yöntemle eklenecek.
     slug: "the-verge-ai",
     name: "The Verge AI",
     type: "rss",
     url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
     trustScore: 70,
+    isActive: false,
   },
   {
     slug: "venturebeat-ai",
@@ -97,6 +100,7 @@ export const SOURCE_SEED: NewSource[] = [
     type: "rss",
     url: "https://venturebeat.com/category/ai/feed/",
     trustScore: 65,
+    isActive: false,
   },
   {
     slug: "simon-willison",

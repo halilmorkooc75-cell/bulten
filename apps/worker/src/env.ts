@@ -1,3 +1,11 @@
 import { parseEnv } from "@bulten/config/env";
 
-export const env = parseEnv(["NODE_ENV", "DATABASE_URL", "REDIS_URL"]);
+export const env = parseEnv([
+  "NODE_ENV",
+  "DATABASE_URL",
+  "REDIS_URL",
+  "ANTHROPIC_API_KEY",
+  "SUMMARY_MODEL",
+  "LLM_DAILY_BUDGET_USD",
+  "FETCH_INTERVAL_MINUTES",
+]);

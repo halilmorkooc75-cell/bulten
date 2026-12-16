@@ -50,7 +50,11 @@ export const rawItems = pgTable(
       .references(() => sources.id, { onDelete: "cascade" }),
     externalId: text("external_id"),
     url: text("url").notNull(),
-    /** Takip parametreleri temizlenmiş URL; tekilleştirmenin ilk adımı. */
+    /**
+     * Takip parametreleri temizlenmiş URL; tekilleştirmenin ilk adımı. Aynı URL
+     * farklı kaynaklardan gelebilir (ör. bir blog yazısı ve onun HN gönderisi);
+     * bunlar ayrı kayıt olarak aynı hikâyeye bağlanır.
+     */
     canonicalUrl: text("canonical_url").notNull(),
     title: text("title").notNull(),
     content: text("content"),
@@ -63,7 +67,8 @@ export const rawItems = pgTable(
     storyId: uuid("story_id").references(() => stories.id, { onDelete: "set null" }),
   },
   (t) => [
-    uniqueIndex("raw_items_canonical_url_key").on(t.canonicalUrl),
+    uniqueIndex("raw_items_source_canonical_url_key").on(t.sourceId, t.canonicalUrl),
+    index("raw_items_canonical_url_idx").on(t.canonicalUrl),
     index("raw_items_story_id_idx").on(t.storyId),
     index("raw_items_source_fetched_idx").on(t.sourceId, t.fetchedAt),
     index("raw_items_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),

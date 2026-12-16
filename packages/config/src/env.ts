@@ -11,6 +11,12 @@ const fields = {
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   SITE_URL: z.url().default("http://localhost:3000"),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  /** Özet ve etiketleme için kullanılan Claude modeli. */
+  SUMMARY_MODEL: z.string().min(1).default("claude-haiku-5-5"),
+  /** Günlük LLM harcama tavanı (USD); aşılınca özetleme ertesi güne kadar durur. */
+  LLM_DAILY_BUDGET_USD: z.coerce.number().positive().default(2),
+  /** Kaynakların kaç dakikada bir taranacağı. */
+  FETCH_INTERVAL_MINUTES: z.coerce.number().int().min(5).default(30),
   RESEND_API_KEY: z.string().min(1).optional(),
 } as const;
 
