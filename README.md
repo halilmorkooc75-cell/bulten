@@ -75,14 +75,14 @@ Veritabanı testleri `DATABASE_URL` içindeki veritabanına test verisi yazar; y
 
 Platform tamamen ücretsiz katmanlarla çalışacak şekilde ayarlıdır:
 
-| Parça                  | Servis                     | Ücretsiz sınır (Aralık 2026)                     |
-| ---------------------- | -------------------------- | ------------------------------------------------ |
-| Web sitesi ve `/admin` | Vercel (Hobby)             | Ticari olmayan kullanım                          |
-| Veritabanı             | Neon (Free)                | 1 GB depolama; `vector` ve `pg_trgm` eklentileri |
-| Kuyruk                 | Upstash Redis (Free)       | Ayda 500 bin komut                               |
+| Parça                  | Servis                         | Ücretsiz sınır (Aralık 2026)                     |
+| ---------------------- | ------------------------------ | ------------------------------------------------ |
+| Web sitesi ve `/admin` | Vercel (Hobby)                 | Ticari olmayan kullanım                          |
+| Veritabanı             | Neon (Free)                    | 1 GB depolama; `vector` ve `pg_trgm` eklentileri |
+| Kuyruk                 | Upstash Redis (Free)           | Ayda 500 bin komut                               |
 | Worker                 | GitHub Actions, iki saatte bir | Özel repoda ayda 2.000 dakika                    |
-| Haber özetleri         | Google Gemini (ücretsiz)   | Günlük istek sınırı; özetler 15'erli gruplanır   |
-| Bülten e-postası       | Resend (Free)              | Günde 100, ayda 3.000 e-posta; alan adı gerekir  |
+| Haber özetleri         | Google Gemini (ücretsiz)       | Günlük istek sınırı; özetler 15'erli gruplanır   |
+| Bülten e-postası       | Resend (Free)                  | Günde 100, ayda 3.000 e-posta; alan adı gerekir  |
 
 Worker sürekli açık bir sunucu yerine `.github/workflows/worker.yml` ile iki saatte bir `pnpm worker:once` olarak çalışır: kaynakları tarar, en fazla 45 hikâyeyi özetler, panelden istenen işleri (Gemini giriş taslağı, test e-postası) yapar ve zamanı gelen bültenleri gönderir. Bu yüzden paneldeki "Giriş yazısını yazsın" ve "Test e-postası gönder" düğmelerinin sonucu bir sonraki çalışmada (en geç iki saat) gelir. Beklemek istemezseniz GitHub'da Actions → Worker → "Run workflow" ile hemen çalıştırabilirsiniz. Her çalışma başında `pnpm db:release` veritabanını günceller, kaynak listesini tamamlar ve `ADMIN_EMAIL` adresini editör olarak ekler.
 
@@ -103,15 +103,15 @@ Vercel'de proje kök klasörü `apps/web` seçilir; ortam değişkenleri `DATABA
 
 ## Komutlar
 
-| Komut                                        | Açıklama                                                          |
-| -------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm lint` / `pnpm typecheck` / `pnpm test` | Tüm paketlerde kontrol (veritabanı testleri `DATABASE_URL` ister) |
-| `pnpm build`                                 | Web uygulamasını derler                                           |
-| `pnpm db:release`                            | Canlı veritabanını günceller (migration + seed + `ADMIN_EMAIL`)   |
-| `pnpm worker:once`                           | Worker'ı tek sefer çalıştırır (ücretsiz kurulumda zamanlanmış görev)  |
-| `pnpm db:generate`                           | Şema değişikliğinden yeni migration üretir                        |
-| `pnpm db:studio`                             | Veritabanını tarayıcıda gezmek için Drizzle Studio                |
-| `pnpm admin:add <e-posta> ["Ad"]`            | Admin paneline giriş yapabilecek bir editör ekler                 |
+| Komut                                        | Açıklama                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | Tüm paketlerde kontrol (veritabanı testleri `DATABASE_URL` ister)    |
+| `pnpm build`                                 | Web uygulamasını derler                                              |
+| `pnpm db:release`                            | Canlı veritabanını günceller (migration + seed + `ADMIN_EMAIL`)      |
+| `pnpm worker:once`                           | Worker'ı tek sefer çalıştırır (ücretsiz kurulumda zamanlanmış görev) |
+| `pnpm db:generate`                           | Şema değişikliğinden yeni migration üretir                           |
+| `pnpm db:studio`                             | Veritabanını tarayıcıda gezmek için Drizzle Studio                   |
+| `pnpm admin:add <e-posta> ["Ad"]`            | Admin paneline giriş yapabilecek bir editör ekler                    |
 
 ## Fazlar
 
