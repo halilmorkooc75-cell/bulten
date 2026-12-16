@@ -24,7 +24,18 @@ export function emailEnabled(): boolean {
  * geliştirmede her zaman (onay bağlantısı konsola yazılır).
  */
 export function subscriptionsOpen(): boolean {
-  return emailEnabled() || process.env.NODE_ENV !== "production";
+  if (process.env.NODE_ENV !== "production") return true;
+  return emailEnabled() && !usesResendTestSender();
+}
+
+/**
+ * Resend'in alan adı gerektirmeyen test göndereni (onboarding@resend.dev) yalnız
+ * Resend hesabının sahibine mail atabilir. Bu durumda admin giriş maili çalışır
+ * ama abonelere onay maili gidemeyeceği için abonelik kapalı kalır.
+ */
+function usesResendTestSender(): boolean {
+  const { EMAIL_FROM } = parseEnv(["EMAIL_FROM"]);
+  return /@resend\.dev>?\s*$/i.test(EMAIL_FROM ?? "");
 }
 
 /**
