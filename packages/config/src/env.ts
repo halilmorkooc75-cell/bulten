@@ -1,0 +1,33 @@
+import { z } from "zod";
+
+/**
+ * Ortam değişkenleri tek yerde tanımlanır. Her uygulama yalnızca ihtiyaç
+ * duyduğu alanları seçer; eksik ya da hatalı bir değer, uygulama açılırken
+ * anlaşılır bir hata ile durdurur.
+ */
+const fields = {
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  SITE_URL: z.url().default("http://localhost:3000"),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+} as const;
+
+type Fields = typeof fields;
+type Key = keyof Fields;
+
+export function parseEnv<K extends Key>(
+  keys: readonly K[],
+  source: Record<string, string | undefined> = process.env,
+): z.infer<z.ZodObject<Pick<Fields, K>>> {
+  const shape = Object.fromEntries(keys.map((key) => [key, fields[key]])) as Pick<Fields, K>;
+  const result = z.object(shape).safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`Geçersiz ortam değişkenleri:\n${problems}`);
+  }
+  return result.data;
+}

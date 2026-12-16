@@ -1,0 +1,102 @@
+import { sql, type SQL } from "drizzle-orm";
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+  vector,
+} from "drizzle-orm/pg-core";
+import { createdAt, tsvector, updatedAt } from "./columns";
+import { storyStatus } from "./enums";
+
+export const EMBEDDING_DIMENSIONS = 1024;
+
+/** Aynı gelişmeyi anlatan ham kayıtların grubu; bültende tek kart olarak görünür. */
+export const stories = pgTable(
+  "stories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    /** Kartın ana kaynak linki. */
+    primaryUrl: text("primary_url").notNull(),
+    status: storyStatus("status").notNull().default("new"),
+    importanceScore: real("importance_score").notNull().default(0),
+    sourceCount: integer("source_count").notNull().default(1),
+    embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Web sitesinde yayınlandığı an (editör onayından sonra). */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("stories_slug_key").on(t.slug),
+    index("stories_status_score_idx").on(t.status, t.importanceScore),
+    index("stories_published_at_idx").on(t.publishedAt),
+  ],
+);
+
+/** Bir hikâyenin bülten kartı: "Ne oldu?" ve "Neden önemli?". Dil başına bir kayıt. */
+export const storySummaries = pgTable(
+  "story_summaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storyId: uuid("story_id")
+      .notNull()
+      .references(() => stories.id, { onDelete: "cascade" }),
+    lang: varchar("lang", { length: 5 }).notNull().default("tr"),
+    title: text("title").notNull(),
+    whatHappened: text("what_happened").notNull(),
+    whyItMatters: text("why_it_matters").notNull(),
+    /** Özeti üreten model; editör elle yazdıysa null. */
+    model: text("model"),
+    editedByEditor: boolean("edited_by_editor").notNull().default(false),
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+      (): SQL =>
+        sql`to_tsvector('turkish', coalesce(${storySummaries.title}, '') || ' ' || coalesce(${storySummaries.whatHappened}, '') || ' ' || coalesce(${storySummaries.whyItMatters}, ''))`,
+    ),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("story_summaries_story_lang_key").on(t.storyId, t.lang),
+    index("story_summaries_search_idx").using("gin", t.searchVector),
+  ],
+);
+
+/** Kategori ve etiketler: LLM, Görsel/Video AI, Açık Kaynak, Araştırma, Araçlar... */
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    /** Ana kategoriler sitedeki filtre çubuğunda görünür. */
+    isCategory: boolean("is_category").notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [uniqueIndex("tags_slug_key").on(t.slug)],
+);
+
+export const storyTags = pgTable(
+  "story_tags",
+  {
+    storyId: uuid("story_id")
+      .notNull()
+      .references(() => stories.id, { onDelete: "cascade" }),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.storyId, t.tagId] }),
+    index("story_tags_tag_id_idx").on(t.tagId),
+  ],
+);

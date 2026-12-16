@@ -1,0 +1,69 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  inet,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { createdAt, updatedAt } from "./columns";
+import { emailEventType, sendFrequency, subscriberStatus } from "./enums";
+import { issues } from "./issues";
+
+/** Aboneler. E-posta uygulama tarafında küçük harfe çevrilerek saklanır. */
+export const subscribers = pgTable(
+  "subscribers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    status: subscriberStatus("status").notNull().default("pending"),
+    lang: varchar("lang", { length: 5 }).notNull().default("tr"),
+    frequency: sendFrequency("frequency").notNull().default("weekly"),
+    /** Çift onay linkindeki token; onaydan sonra silinir. */
+    confirmToken: text("confirm_token"),
+    confirmTokenExpiresAt: timestamp("confirm_token_expires_at", { withTimezone: true }),
+    /** Her e-postadaki tek tıkla çıkış linki için kalıcı token. */
+    unsubscribeToken: text("unsubscribe_token").notNull(),
+    /** KVKK/GDPR için açık rızanın kanıtı. */
+    consentAt: timestamp("consent_at", { withTimezone: true }),
+    consentIp: inet("consent_ip"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    signupSource: text("signup_source"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("subscribers_email_key").on(t.email),
+    uniqueIndex("subscribers_confirm_token_key").on(t.confirmToken),
+    uniqueIndex("subscribers_unsubscribe_token_key").on(t.unsubscribeToken),
+    index("subscribers_status_frequency_idx").on(t.status, t.frequency),
+    check("subscribers_email_lowercase", sql`${t.email} = lower(${t.email})`),
+  ],
+);
+
+/** Gönderim ve etkileşim olayları (e-posta servisinin webhook'larından). */
+export const emailEvents = pgTable(
+  "email_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subscriberId: uuid("subscriber_id").references(() => subscribers.id, { onDelete: "set null" }),
+    issueId: uuid("issue_id").references(() => issues.id, { onDelete: "set null" }),
+    type: emailEventType("type").notNull(),
+    providerMessageId: text("provider_message_id"),
+    /** Tıklama olaylarında tıklanan link. */
+    url: text("url"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    payload: jsonb("payload"),
+  },
+  (t) => [
+    index("email_events_issue_type_idx").on(t.issueId, t.type),
+    index("email_events_subscriber_idx").on(t.subscriberId),
+    index("email_events_provider_message_idx").on(t.providerMessageId),
+  ],
+);
