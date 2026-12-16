@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { brand } from "@bulten/email-templates";
+import { formatLongDate, hostname } from "@/components/site/format";
+import { CategoryPills } from "@/components/site/story-card";
+import { SubscribeForm } from "@/components/site/subscribe-form";
+import { getDb } from "@/lib/db";
+import { siteUrl } from "@/lib/site/request";
+import { getPublicStory } from "@/lib/site/stories";
+
+type Params = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  await connection();
+  const story = await getPublicStory(getDb(), (await params).slug);
+  const summary = story?.summaries[0];
+  if (!story || !summary) return {};
+  return {
+    title: summary.title,
+    description: summary.whatHappened,
+    alternates: { canonical: `/haber/${story.slug}` },
+    openGraph: {
+      type: "article",
+      title: summary.title,
+      description: summary.whatHappened,
+      url: siteUrl(`/haber/${story.slug}`),
+      siteName: brand.name,
+      locale: "tr_TR",
+      publishedTime: story.publishedAt?.toISOString(),
+    },
+  };
+}
+
+export default async function StoryPage({ params }: Params) {
+  await connection();
+  const story = await getPublicStory(getDb(), (await params).slug);
+  const summary = story?.summaries[0];
+  if (!story || !summary) notFound();
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: summary.title,
+    description: summary.whatHappened,
+    datePublished: story.publishedAt?.toISOString(),
+    dateModified: summary.updatedAt.toISOString(),
+    inLanguage: "tr",
+    isBasedOn: story.primaryUrl,
+    publisher: { "@type": "Organization", name: brand.name },
+  };
+
+  return (
+    <article className="space-y-8">
+      <script
+        type="application/ld+json"
+        // JSON içinde "<" kaçırılır; metin script etiketini kapatamaz.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      <header className="space-y-3">
+        <p className="text-sm text-gray-500">{formatLongDate(story.publishedAt)}</p>
+        <h1 className="text-3xl font-semibold leading-tight tracking-tight">{summary.title}</h1>
+        <CategoryPills story={story} />
+      </header>
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Ne oldu?</h2>
+        <p className="text-lg text-gray-900">{summary.whatHappened}</p>
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Neden önemli?
+        </h2>
+        <p className="text-lg text-gray-900">{summary.whyItMatters}</p>
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Kaynaklar</h2>
+        <ul className="space-y-2">
+          {story.rawItems.map((item) => (
+            <li key={item.id} className="text-sm">
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener"
+                className="font-medium hover:underline"
+              >
+                {item.title}
+              </a>
+              <span className="text-gray-500">
+                {" "}
+                · {item.source.type === "manual" ? hostname(item.url) : item.source.name}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-gray-500">
+          Bu sayfadaki özet {brand.name} editörlerince hazırlanmıştır; ayrıntılar için özgün kaynağı
+          okuyun.
+        </p>
+      </section>
+      <section className="rounded-xl bg-gray-50 p-6 ring-1 ring-gray-200">
+        <h2 className="font-semibold">Haftanın özeti e-postanıza gelsin</h2>
+        <div className="mt-3">
+          <SubscribeForm source="haber" />
+        </div>
+      </section>
+      <Link href="/" className="inline-block text-sm text-gray-600 hover:underline">
+        ← Tüm haberler
+      </Link>
+    </article>
+  );
+}

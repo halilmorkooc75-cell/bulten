@@ -1,0 +1,31 @@
+import type { MetadataRoute } from "next";
+import { getDb } from "@/lib/db";
+import { siteUrl } from "@/lib/site/request";
+import { listPublicCategories, listSentIssues, listSitemapStories } from "@/lib/site/stories";
+
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const db = getDb();
+  const [stories, categories, issues] = await Promise.all([
+    listSitemapStories(db),
+    listPublicCategories(db),
+    listSentIssues(db),
+  ]);
+  return [
+    { url: siteUrl("/"), changeFrequency: "hourly", priority: 1 },
+    { url: siteUrl("/bultenler"), changeFrequency: "weekly" },
+    ...categories.map((tag) => ({
+      url: siteUrl(`/kategori/${tag.slug}`),
+      changeFrequency: "daily" as const,
+    })),
+    ...issues.map((issue) => ({
+      url: siteUrl(`/bultenler/${issue.slug}`),
+      lastModified: issue.sentAt ?? undefined,
+    })),
+    ...stories.map((story) => ({
+      url: siteUrl(`/haber/${story.slug}`),
+      lastModified: story.updatedAt,
+    })),
+  ];
+}
