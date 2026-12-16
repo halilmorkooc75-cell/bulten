@@ -16,7 +16,7 @@ export default async function ArchivePage() {
   const issues = await listSentIssues(getDb());
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Bülten arşivi</h1>
+      <h1 className="text-2xl font-bold text-black">Bülten arşivi</h1>
       {issues.length === 0 ? (
         <p className="text-gray-600">İlk sayı henüz gönderilmedi. Kaçırmamak için abone olun.</p>
       ) : (
@@ -27,7 +27,7 @@ export default async function ArchivePage() {
                 <span className="text-sm text-gray-500">
                   Sayı {issue.number} · {formatLongDate(issue.sentAt)}
                 </span>
-                <span className="block text-lg font-semibold group-hover:text-blue-700">
+                <span className="block text-lg font-bold text-black group-hover:text-blue-700">
                   {issue.title}
                 </span>
                 {issue.intro && (

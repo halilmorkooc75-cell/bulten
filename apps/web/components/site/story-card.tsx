@@ -26,7 +26,7 @@ export function StoryCard({ story }: { story: FeedStory }) {
   if (!summary) return null;
   return (
     <article className="space-y-2 py-5">
-      <h3 className="text-lg font-semibold leading-snug">
+      <h3 className="text-lg font-bold leading-snug text-black">
         <Link href={`/haber/${story.slug}`} className="hover:text-blue-700">
           {summary.title}
         </Link>

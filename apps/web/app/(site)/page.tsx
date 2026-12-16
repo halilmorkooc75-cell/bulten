@@ -19,7 +19,7 @@ export default async function HomePage({
     <div className="space-y-10">
       {page === 1 && (
         <section className="rounded-xl bg-gray-50 p-6 ring-1 ring-gray-200">
-          <h1 className="text-2xl font-semibold tracking-tight">{brand.tagline}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-black">{brand.tagline}</h1>
           <p className="mt-2 text-gray-600">
             Yapay zekâ dünyasındaki önemli gelişmeler, editör seçkisiyle her gün burada; haftanın
             özeti her hafta e-postanızda. Her haber için iki soru: Ne oldu? Neden önemli?

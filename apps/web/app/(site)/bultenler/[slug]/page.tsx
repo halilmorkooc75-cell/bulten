@@ -27,7 +27,7 @@ export default async function IssuePage({ params }: Params) {
         <p className="text-sm text-gray-500">
           Sayı {issue.number} · {formatLongDate(issue.sentAt)}
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight">{issue.title}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-black">{issue.title}</h1>
       </header>
       {issue.intro && <p className="whitespace-pre-line text-lg text-gray-800">{issue.intro}</p>}
       <div className="divide-y divide-gray-100 border-t border-gray-100">

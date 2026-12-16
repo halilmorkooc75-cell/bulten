@@ -32,7 +32,7 @@ export default async function CategoryPage({
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">{category.name}</h1>
+      <h1 className="text-2xl font-bold text-black">{category.name}</h1>
       <CategoryNav categories={categories} active={slug} />
       {feed.stories.length === 0 ? (
         <p className="text-gray-600">Bu kategoride henüz haber yok.</p>
