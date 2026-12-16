@@ -55,7 +55,7 @@ pnpm admin:add siz@ornek.com "Adınız"
 
 - `/` günün onaylı haberleri (Türkiye saatine göre günlere ayrılmış), `/kategori/<slug>` kategori sayfaları, `/haber/<slug>` haber sayfası (OpenGraph ve NewsArticle verisiyle), `/bultenler` gönderilmiş bülten arşivi, `/ara` Türkçe tam metin arama.
 - `/rss.xml`, `/sitemap.xml` ve `/robots.txt` otomatik üretilir; adresler `SITE_URL`'den gelir.
-- Abonelik çift onaylıdır: form KVKK aydınlatma metni onayı ister, kayıt "beklemede" başlar, e-postadaki 48 saat geçerli bağlantıyla etkinleşir. Rıza zamanı ve IP'si saklanır. E-posta servisi ayarlı değilse onay bağlantısı web sunucusunun konsoluna yazılır.
+- Abonelik çift onaylıdır: form KVKK aydınlatma metni onayı ister, kayıt "beklemede" başlar, e-postadaki 48 saat geçerli bağlantıyla etkinleşir. Rıza zamanı ve IP'si saklanır. E-posta servisi ayarlı değilse canlıda form yerine "çok yakında" notu görünür; yerel geliştirmede form açıktır ve onay bağlantısı web sunucusunun konsoluna yazılır.
 - Abonelikten çıkış: `/abonelik/cik?token=...` sayfası ve bülten e-postalarının `List-Unsubscribe` başlığı için tek tıkla çıkış adresi `POST /api/abonelik/cik?token=...` (Faz 5'te kullanılacak).
 - `/gizlilik` sayfasındaki aydınlatma metni bir **taslaktır**: yayına almadan önce veri sorumlusu bilgilerini doldurup bir hukukçuya kontrol ettirin.
 
