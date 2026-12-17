@@ -32,7 +32,7 @@ export default async function IssuePage({ params }: Params) {
       {issue.intro && <p className="whitespace-pre-line text-lg text-gray-800">{issue.intro}</p>}
       <div className="divide-y divide-gray-100 border-t border-gray-100">
         {issue.items.map((item) => (
-          <StoryCard key={item.storyId} story={item.story} />
+          <StoryCard key={item.storyId} story={item.story} showDate />
         ))}
       </div>
       <section className="rounded-xl bg-gray-50 p-6 ring-1 ring-gray-200">
