@@ -107,7 +107,10 @@ export function buildOutgoing(
   const oneClickUrl = new URL("/api/abonelik/cik", siteUrl);
   oneClickUrl.searchParams.set("token", recipient.unsubscribeToken);
 
-  const email = personalize(rendered, pageUrl.toString());
+  const preferencesUrl = new URL("/abonelik/tercihler", siteUrl);
+  preferencesUrl.searchParams.set("token", recipient.unsubscribeToken);
+
+  const email = personalize(rendered, pageUrl.toString(), preferencesUrl.toString());
   return {
     to: recipient.email,
     subject: email.subject,

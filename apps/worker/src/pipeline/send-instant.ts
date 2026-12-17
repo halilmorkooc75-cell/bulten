@@ -1,0 +1,226 @@
+import { createHash } from "node:crypto";
+import { and, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { matchesFilter } from "@bulten/config/topics";
+import { renderInstantAlert, type IssueEmailStory } from "@bulten/email-templates";
+import { schema, type Database } from "@bulten/database";
+import { PermanentSendError, type Mailer, type OutgoingEmail } from "../email/mailer";
+import { BATCH_SIZE } from "./send-issue";
+
+const { instantDeliveries, stories, storySummaries, storyTags, subscribers, tags } = schema;
+
+/** Bundan eski haberler anlık e-postaya girmez (worker uzun süre durmuş olsa bile). */
+export const INSTANT_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+/** Bir e-postada en çok bu kadar haber; fazlası "gönderildi" sayılır, sitede okunur. */
+export const MAX_STORIES_PER_EMAIL = 10;
+
+export interface InstantOptions {
+  siteUrl: string;
+  batchDelayMs?: number;
+  now?: Date;
+}
+
+export interface InstantReport {
+  subscribers: number;
+  emails: number;
+  stories: number;
+  failed: number;
+}
+
+interface CandidateStory {
+  id: string;
+  card: IssueEmailStory;
+  text: string;
+  categories: string[];
+  publishedAt: Date;
+}
+
+/** Son 24 saatte yayınlanmış, özeti olan haberler; en önemliden başlayarak. */
+async function recentStories(db: Database, siteUrl: string, since: Date) {
+  const rows = await db
+    .select({
+      id: stories.id,
+      slug: stories.slug,
+      primaryUrl: stories.primaryUrl,
+      publishedAt: stories.publishedAt,
+      title: storySummaries.title,
+      whatHappened: storySummaries.whatHappened,
+      whyItMatters: storySummaries.whyItMatters,
+    })
+    .from(stories)
+    .innerJoin(
+      storySummaries,
+      and(eq(storySummaries.storyId, stories.id), eq(storySummaries.lang, "tr")),
+    )
+    .where(
+      and(
+        inArray(stories.status, ["approved", "published"]),
+        isNotNull(stories.publishedAt),
+        gte(stories.publishedAt, since),
+      ),
+    )
+    .orderBy(desc(stories.importanceScore), desc(stories.publishedAt));
+  if (rows.length === 0) return [];
+
+  const tagRows = await db
+    .select({ storyId: storyTags.storyId, slug: tags.slug })
+    .from(storyTags)
+    .innerJoin(tags, eq(storyTags.tagId, tags.id))
+    .where(
+      inArray(
+        storyTags.storyId,
+        rows.map((row) => row.id),
+      ),
+    );
+
+  return rows.map((row): CandidateStory => ({
+    id: row.id,
+    card: {
+      title: row.title,
+      whatHappened: row.whatHappened,
+      whyItMatters: row.whyItMatters,
+      url: new URL(`/haber/${row.slug}`, siteUrl).toString(),
+      sourceUrl: row.primaryUrl,
+    },
+    text: `${row.title} ${row.whatHappened} ${row.whyItMatters}`,
+    categories: tagRows.filter((t) => t.storyId === row.id).map((t) => t.slug),
+    publishedAt: row.publishedAt!,
+  }));
+}
+
+/**
+ * Anlık aboneliği olan her aboneye, son çalışmadan beri yayınlanan ve
+ * seçtiği konulara uyan haberleri tek bir e-postada gönderir. Her haber bir
+ * aboneye yalnızca bir kez gider; abone olmadan önce yayınlanan haberler
+ * gönderilmez.
+ */
+export async function sendInstantAlerts(
+  db: Database,
+  mailer: Mailer,
+  options: InstantOptions,
+): Promise<InstantReport> {
+  const now = options.now ?? new Date();
+  const report: InstantReport = { subscribers: 0, emails: 0, stories: 0, failed: 0 };
+
+  const audience = await db
+    .select({
+      id: subscribers.id,
+      email: subscribers.email,
+      unsubscribeToken: subscribers.unsubscribeToken,
+      keywords: subscribers.keywords,
+      categories: subscribers.categories,
+      confirmedAt: subscribers.confirmedAt,
+      createdAt: subscribers.createdAt,
+    })
+    .from(subscribers)
+    .where(and(eq(subscribers.status, "active"), eq(subscribers.frequency, "instant")));
+  report.subscribers = audience.length;
+  if (audience.length === 0) return report;
+
+  const candidates = await recentStories(
+    db,
+    options.siteUrl,
+    new Date(now.getTime() - INSTANT_LOOKBACK_MS),
+  );
+  if (candidates.length === 0) return report;
+
+  const alreadySent = await db
+    .select({ subscriberId: instantDeliveries.subscriberId, storyId: instantDeliveries.storyId })
+    .from(instantDeliveries)
+    .where(
+      inArray(
+        instantDeliveries.storyId,
+        candidates.map((story) => story.id),
+      ),
+    );
+  const sentKeys = new Set(alreadySent.map((row) => `${row.subscriberId}:${row.storyId}`));
+
+  const pending: { subscriber: (typeof audience)[number]; matched: CandidateStory[] }[] = [];
+  for (const subscriber of audience) {
+    const since = subscriber.confirmedAt ?? subscriber.createdAt;
+    const matched = candidates.filter(
+      (story) =>
+        story.publishedAt >= since &&
+        !sentKeys.has(`${subscriber.id}:${story.id}`) &&
+        matchesFilter(story, subscriber),
+    );
+    if (matched.length > 0) pending.push({ subscriber, matched });
+  }
+
+  for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+    const group = pending.slice(i, i + BATCH_SIZE);
+    const emails: OutgoingEmail[] = await Promise.all(
+      group.map(async ({ subscriber, matched }) => {
+        const token = { token: subscriber.unsubscribeToken };
+        const link = (path: string) => {
+          const url = new URL(path, options.siteUrl);
+          url.search = new URLSearchParams(token).toString();
+          return url.toString();
+        };
+        const email = await renderInstantAlert({
+          siteUrl: options.siteUrl,
+          stories: matched.slice(0, MAX_STORIES_PER_EMAIL).map((story) => story.card),
+          topics: [...subscriber.keywords, ...subscriber.categories],
+          preferencesUrl: link("/abonelik/tercihler"),
+          unsubscribeUrl: link("/abonelik/cik"),
+        });
+        return {
+          to: subscriber.email,
+          ...email,
+          headers: {
+            "List-Unsubscribe": `<${link("/api/abonelik/cik")}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+          tags: [
+            { name: "kind", value: "instant" },
+            { name: "subscriber_id", value: subscriber.id },
+          ],
+        };
+      }),
+    );
+
+    // Aynı içerik yeniden denenirse Resend ikinci kez göndermez.
+    const idempotencyKey = `instant-${createHash("sha256")
+      .update(
+        group.map((p) => `${p.subscriber.id}:${p.matched.map((s) => s.id).join(",")}`).join(";"),
+      )
+      .digest("hex")
+      .slice(0, 32)}`;
+
+    let ids: string[] | null = null;
+    let error: string | null = null;
+    try {
+      ids = await mailer.sendBatch(emails, idempotencyKey);
+    } catch (err) {
+      if (!(err instanceof PermanentSendError)) throw err;
+      error = err.message.slice(0, 500);
+    }
+
+    const sentAt = new Date();
+    await db
+      .insert(instantDeliveries)
+      .values(
+        group.flatMap(({ subscriber, matched }, index) =>
+          matched.map((story) => ({
+            subscriberId: subscriber.id,
+            storyId: story.id,
+            status: ids ? ("sent" as const) : ("failed" as const),
+            providerMessageId: ids?.[index] ?? null,
+            error,
+            sentAt: ids ? sentAt : null,
+          })),
+        ),
+      )
+      .onConflictDoNothing();
+
+    if (ids) {
+      report.emails += group.length;
+      report.stories += group.reduce((total, p) => total + p.matched.length, 0);
+    } else {
+      report.failed += group.length;
+    }
+    if (options.batchDelayMs && i + BATCH_SIZE < pending.length) {
+      await new Promise((r) => setTimeout(r, options.batchDelayMs));
+    }
+  }
+  return report;
+}

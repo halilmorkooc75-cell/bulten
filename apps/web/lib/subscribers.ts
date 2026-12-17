@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { schema, type Database } from "@bulten/database";
 
 const { subscribers } = schema;
@@ -21,10 +21,36 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/** Abonenin ne alacağı: haftalık bülten ya da filtreli anlık haber e-postaları. */
+export interface Preferences {
+  frequency: "weekly" | "instant";
+  /** Yalnız anlık abonelikte: "chatgpt", "claude" gibi anahtar kelimeler. */
+  keywords: string[];
+  /** Yalnız anlık abonelikte: kategori slug'ları. */
+  categories: string[];
+}
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  frequency: "weekly",
+  keywords: [],
+  categories: [],
+};
+
+/** Haftalık bültende filtre kullanılmaz; kaydı temiz tutmak için boşaltılır. */
+function normalizePreferences(preferences: Preferences): Preferences {
+  if (preferences.frequency === "weekly") return { ...DEFAULT_PREFERENCES };
+  return {
+    frequency: "instant",
+    keywords: [...new Set(preferences.keywords)],
+    categories: [...new Set(preferences.categories)],
+  };
+}
+
 export interface SubscribeInput {
   email: string;
   ip?: string | null;
   source?: string;
+  preferences?: Preferences;
 }
 
 export type SubscribeResult =
@@ -50,6 +76,13 @@ export async function subscribe(
   if (existing?.status === "bounced" || existing?.status === "complained") {
     return { action: "none" };
   }
+  if (existing?.status === "pending" && input.preferences) {
+    // Onay beklerken formu yeniden dolduran kişinin son seçimi geçerli olsun.
+    await db
+      .update(subscribers)
+      .set(normalizePreferences(input.preferences))
+      .where(eq(subscribers.id, existing.id));
+  }
   if (
     existing?.status === "pending" &&
     existing.confirmTokenExpiresAt &&
@@ -61,6 +94,7 @@ export async function subscribe(
 
   const confirmToken = token();
   const values = {
+    ...normalizePreferences(input.preferences ?? DEFAULT_PREFERENCES),
     status: "pending" as const,
     confirmToken: hash(confirmToken),
     confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
@@ -115,6 +149,29 @@ export async function unsubscribe(db: Database, unsubscribeToken: string, now = 
 export async function findByUnsubscribeToken(db: Database, unsubscribeToken: string) {
   return db.query.subscribers.findFirst({
     where: eq(subscribers.unsubscribeToken, unsubscribeToken),
-    columns: { email: true, status: true },
+    columns: { email: true, status: true, frequency: true, keywords: true, categories: true },
   });
+}
+
+/**
+ * E-postadaki "Konuları değiştir" bağlantısı: abone kişisel bağlantısıyla
+ * haftalık/anlık seçimini ve konu filtresini değiştirir. Yalnız aktif ya da
+ * onay bekleyen abonelikte çalışır.
+ */
+export async function updatePreferences(
+  db: Database,
+  unsubscribeToken: string,
+  preferences: Preferences,
+) {
+  const [row] = await db
+    .update(subscribers)
+    .set(normalizePreferences(preferences))
+    .where(
+      and(
+        eq(subscribers.unsubscribeToken, unsubscribeToken),
+        inArray(subscribers.status, ["active", "pending"]),
+      ),
+    )
+    .returning({ id: subscribers.id });
+  return Boolean(row);
 }

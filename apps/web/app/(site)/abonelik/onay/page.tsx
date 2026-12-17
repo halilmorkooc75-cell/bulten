@@ -16,8 +16,8 @@ export default async function ConfirmPage({
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">Aboneliğiniz başladı 🎉</h1>
         <p className="text-gray-700">
-          Haftalık bülten artık e-postanıza gelecek. Her e-postanın altında tek tıkla ayrılma
-          bağlantısı bulunur.
+          Seçtiğiniz haberler artık e-postanıza gelecek. Her e-postanın altında konuları değiştirme
+          ve tek tıkla ayrılma bağlantısı bulunur.
         </p>
         <Link href="/" className="inline-block text-blue-700 hover:underline">
           Son haberlere göz atın →
@@ -44,7 +44,7 @@ export default async function ConfirmPage({
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Aboneliğinizi onaylayın</h1>
-      <p className="text-gray-700">Haftalık yapay zekâ bültenini almak için onaylayın.</p>
+      <p className="text-gray-700">Yapay zekâ haberlerini e-postayla almak için onaylayın.</p>
       <form action={confirmAction}>
         <input type="hidden" name="token" value={token} />
         <button className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">

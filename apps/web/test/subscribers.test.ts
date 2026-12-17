@@ -8,6 +8,7 @@ import {
   confirmSubscription,
   subscribe,
   unsubscribe,
+  updatePreferences,
 } from "@/lib/subscribers";
 import { connectTestDatabase, databaseUrl } from "./helpers";
 
@@ -109,5 +110,55 @@ describe.skipIf(!databaseUrl)("abonelik", () => {
       .set({ status: "complained" })
       .where(eq(schema.subscribers.email, email));
     expect((await subscribe(conn.db, { email })).action).toBe("none");
+  });
+
+  it("anlık abonelik konu filtresiyle kaydedilir ve sonradan değiştirilebilir", async () => {
+    const email = newEmail();
+    const result = await subscribe(conn.db, {
+      email,
+      preferences: { frequency: "instant", keywords: ["chatgpt", "claude"], categories: ["llm"] },
+    });
+    expect(result.action).toBe("send_confirmation");
+    let saved = await row(email);
+    expect(saved?.frequency).toBe("instant");
+    expect(saved?.keywords).toEqual(["chatgpt", "claude"]);
+    expect(saved?.categories).toEqual(["llm"]);
+
+    // Onay beklerken formu yeniden dolduran kişinin son seçimi geçerli.
+    await subscribe(conn.db, {
+      email,
+      preferences: { frequency: "instant", keywords: ["gemini"], categories: [] },
+    });
+    saved = await row(email);
+    expect(saved?.keywords).toEqual(["gemini"]);
+
+    const token = saved!.unsubscribeToken;
+    expect(
+      await updatePreferences(conn.db, token, {
+        frequency: "weekly",
+        keywords: ["yok sayılır"],
+        categories: ["llm"],
+      }),
+    ).toBe(true);
+    saved = await row(email);
+    expect(saved?.frequency).toBe("weekly");
+    expect(saved?.keywords).toEqual([]);
+    expect(saved?.categories).toEqual([]);
+
+    expect(
+      await updatePreferences(conn.db, "uydurma", {
+        frequency: "instant",
+        keywords: [],
+        categories: [],
+      }),
+    ).toBe(false);
+    await unsubscribe(conn.db, token);
+    expect(
+      await updatePreferences(conn.db, token, {
+        frequency: "instant",
+        keywords: [],
+        categories: [],
+      }),
+    ).toBe(false);
   });
 });

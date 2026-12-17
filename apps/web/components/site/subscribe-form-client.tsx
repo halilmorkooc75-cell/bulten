@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { subscribeAction, type SubscribeState } from "@/app/(site)/actions";
+import { TopicPicker, type CategoryOption } from "./topic-picker";
 
 function Submit() {
   const { pending } = useFormStatus();
@@ -18,8 +19,14 @@ function Submit() {
   );
 }
 
-/** Haftalık bülten kayıt formu; çift onaylı. */
-export function SubscribeFormClient({ source = "web" }: { source?: string }) {
+/** Abonelik formu (haftalık bülten ya da filtreli anlık haberler); çift onaylı. */
+export function SubscribeFormClient({
+  source = "web",
+  categories = [],
+}: {
+  source?: string;
+  categories?: CategoryOption[];
+}) {
   const [state, action] = useActionState<SubscribeState, FormData>(subscribeAction, {});
 
   if (state.sent) {
@@ -48,6 +55,7 @@ export function SubscribeFormClient({ source = "web" }: { source?: string }) {
         />
         <Submit />
       </div>
+      <TopicPicker idPrefix={`abone-${source}`} categories={categories} />
       {/* Bot tuzağı */}
       <input
         type="text"
@@ -61,7 +69,7 @@ export function SubscribeFormClient({ source = "web" }: { source?: string }) {
       <label className="flex items-start gap-2 text-xs text-gray-600">
         <input type="checkbox" name="consent" required className="mt-0.5" />
         <span>
-          Haftalık bülteni e-postayla almak istiyorum.{" "}
+          Seçtiğim haberleri e-postayla almak istiyorum.{" "}
           <Link href="/gizlilik" className="underline">
             Aydınlatma metnini
           </Link>{" "}
