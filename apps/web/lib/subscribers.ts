@@ -37,7 +37,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 };
 
 /** Haftalık bültende filtre kullanılmaz; kaydı temiz tutmak için boşaltılır. */
-function normalizePreferences(preferences: Preferences): Preferences {
+export function normalizePreferences(preferences: Preferences): Preferences {
   if (preferences.frequency === "weekly") return { ...DEFAULT_PREFERENCES };
   return {
     frequency: "instant",

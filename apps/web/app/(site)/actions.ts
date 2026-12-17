@@ -3,20 +3,26 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { sendSubscriptionConfirmation, subscriptionsOpen } from "@/lib/mail";
+import { getCurrentMember, endMemberSession, startMemberSession } from "@/lib/auth/member-session";
+import { sendMemberLoginLink, subscriptionsOpen } from "@/lib/mail";
+import {
+  activateMembership,
+  cancelMembership,
+  createMemberLoginToken,
+  exchangeMemberLoginToken,
+} from "@/lib/members";
 import { clientIp, siteUrl } from "@/lib/site/request";
 import { parseKeywords } from "@bulten/config/topics";
 import { listPublicCategories } from "@/lib/site/stories";
 import {
   confirmSubscription,
   normalizeEmail,
-  subscribe,
   unsubscribe,
   updatePreferences,
   type Preferences,
 } from "@/lib/subscribers";
 
-export interface SubscribeState {
+export interface LoginState {
   sent?: boolean;
   error?: string;
 }
@@ -39,37 +45,66 @@ async function readPreferences(formData: FormData): Promise<Preferences> {
   };
 }
 
-export async function subscribeAction(
-  _prev: SubscribeState,
+/** Ziyaretçi e-postasını girer; adrese tek kullanımlık giriş bağlantısı gider. */
+export async function requestMemberLogin(
+  _prev: LoginState,
   formData: FormData,
-): Promise<SubscribeState> {
+): Promise<LoginState> {
   // Botlar için gizli alan: insanlar görmez, doldurulmuşsa sessizce başarılı say.
   if (String(formData.get("website") ?? "")) return { sent: true };
 
   if (!subscriptionsOpen()) {
-    return { error: "E-posta bülteni henüz başlamadı. Lütfen daha sonra tekrar deneyin." };
+    return { error: "E-posta ile giriş henüz açılmadı. Lütfen daha sonra tekrar deneyin." };
   }
 
   const email = emailSchema.safeParse(normalizeEmail(String(formData.get("email") ?? "")));
   if (!email.success) return { error: "Geçerli bir e-posta adresi girin." };
-  if (formData.get("consent") !== "on") {
-    return { error: "Devam etmek için aydınlatma metnini okuduğunuzu onaylayın." };
-  }
 
-  const result = await subscribe(getDb(), {
-    email: email.data,
-    ip: await clientIp(),
-    source: String(formData.get("source") ?? "web").slice(0, 40),
-    preferences: await readPreferences(formData),
-  });
-  if (result.action === "send_confirmation") {
-    await sendSubscriptionConfirmation(
-      email.data,
-      siteUrl("/abonelik/onay", { token: result.confirmToken }),
-    );
+  const token = await createMemberLoginToken(getDb(), email.data);
+  if (token) {
+    try {
+      await sendMemberLoginLink(email.data, siteUrl("/giris/dogrula", { token }));
+    } catch (error) {
+      console.error("[uye-giris] e-posta gönderilemedi", error);
+      return { error: "Giriş e-postası şu an gönderilemedi. Birkaç dakika sonra tekrar deneyin." };
+    }
   }
-  // Adres zaten kayıtlı olsa da aynı cevap: kimin abone olduğu dışarıdan anlaşılmasın.
   return { sent: true };
+}
+
+/**
+ * Bağlantıdaki token, sayfadaki düğmeye basılınca (POST) kullanılır; e-posta
+ * güvenlik tarayıcılarının bağlantıyı önceden açması token'ı harcamaz.
+ */
+export async function verifyMemberLogin(formData: FormData): Promise<void> {
+  const token = String(formData.get("token") ?? "");
+  const session = token ? await exchangeMemberLoginToken(getDb(), token) : null;
+  if (!session) redirect("/giris?hata=gecersiz");
+  await startMemberSession(session.sessionToken, session.expiresAt);
+  redirect("/hesabim");
+}
+
+export async function memberLogout(): Promise<void> {
+  await endMemberSession();
+  redirect("/");
+}
+
+/** Giriş yapmış kişi abone olur ya da tercihlerini kaydeder. */
+export async function saveMembershipAction(formData: FormData): Promise<void> {
+  const member = await getCurrentMember();
+  if (!member) redirect("/giris");
+  if (member.status !== "active" && formData.get("consent") !== "on") {
+    redirect("/hesabim?durum=onay-gerekli");
+  }
+  await activateMembership(getDb(), member.id, await readPreferences(formData), await clientIp());
+  redirect(`/hesabim?durum=${member.status === "active" ? "kaydedildi" : "abone-oldu"}`);
+}
+
+export async function cancelMembershipAction(): Promise<void> {
+  const member = await getCurrentMember();
+  if (!member) redirect("/giris");
+  await cancelMembership(getDb(), member.id);
+  redirect("/hesabim?durum=ayrildi");
 }
 
 /**

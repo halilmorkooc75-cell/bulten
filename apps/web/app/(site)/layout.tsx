@@ -2,8 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { brand } from "@bulten/email-templates";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { getCurrentMember } from "@/lib/auth/member-session";
 
-export default function SiteLayout({ children }: { children: ReactNode }) {
+export default async function SiteLayout({ children }: { children: ReactNode }) {
+  const member = await getCurrentMember();
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-gray-200">
@@ -32,6 +34,12 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
                 className="w-40 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm sm:w-56"
               />
             </form>
+            <Link
+              href={member ? "/hesabim" : "/giris"}
+              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-500"
+            >
+              {member ? "Hesabım" : "Giriş yap"}
+            </Link>
             <ThemeToggle />
           </div>
         </div>

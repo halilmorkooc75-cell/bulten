@@ -107,3 +107,13 @@ export async function sendSubscriptionConfirmation(to: string, link: string): Pr
   const email = await renderConfirmSubscription({ siteUrl: SITE_URL, confirmUrl: link });
   await send({ to, link, tag: "abonelik", ...email });
 }
+
+export async function sendMemberLoginLink(to: string, link: string): Promise<void> {
+  await send({
+    to,
+    link,
+    tag: "uye-giris",
+    subject: `${brand.name} giriş bağlantınız`,
+    text: `${brand.name} sitesine giriş yapmak için bu bağlantıyı açın (30 dakika geçerli):\n\n${link}\n\nGiriş yaptıktan sonra hangi haberleri e-postayla almak istediğinizi seçebilirsiniz.\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`,
+  });
+}
