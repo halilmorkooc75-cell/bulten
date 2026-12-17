@@ -42,7 +42,7 @@ const fields = {
   GMAIL_APP_PASSWORD: z
     .string()
     .transform((value) => value.replace(/\s+/g, ""))
-    .pipe(z.string().length(16))
+    .pipe(z.string().min(1))
     .optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   /** Giden e-postaların gönderen adresi, ör. "Bülten <bulten@ornek.com>". */
