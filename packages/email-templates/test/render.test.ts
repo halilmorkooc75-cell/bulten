@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   personalize,
   renderConfirmSubscription,
+  renderInstantAlert,
   renderWeeklyIssue,
   UNSUBSCRIBE_PLACEHOLDER,
 } from "../src";
@@ -33,7 +34,12 @@ describe("e-posta şablonları", () => {
     expect(email.text).toContain("İkinci paragraf.");
     expect(email.text).toContain("Haftanın özeti");
 
-    const personal = personalize(email, "https://ornek.com/abonelik/cik?token=abc&x=1");
+    const personal = personalize(
+      email,
+      "https://ornek.com/abonelik/cik?token=abc&x=1",
+      "https://ornek.com/abonelik/tercihler?token=abc",
+    );
+    expect(personal.html).toContain('href="https://ornek.com/abonelik/tercihler?token=abc"');
     expect(personal.html).not.toContain(UNSUBSCRIBE_PLACEHOLDER);
     expect(personal.html).toContain("https://ornek.com/abonelik/cik?token=abc&amp;x=1");
     expect(personal.text).toContain("https://ornek.com/abonelik/cik?token=abc&x=1");
@@ -46,5 +52,27 @@ describe("e-posta şablonları", () => {
     });
     expect(email.html).toContain('href="https://ornek.com/abonelik/onay?token=t1"');
     expect(email.text).toContain("https://ornek.com/abonelik/onay?token=t1");
+  });
+
+  it("anlık haber e-postası konuları ve bağlantıları içerir", async () => {
+    const story = (n: number) => ({
+      title: `Claude haberi ${n}`,
+      whatHappened: "Bir şey oldu.",
+      whyItMatters: "Önemli.",
+      url: `https://ornek.com/haber/claude-${n}`,
+      sourceUrl: "https://example.com/a",
+    });
+    const email = await renderInstantAlert({
+      siteUrl: "https://ornek.com",
+      stories: [story(1), story(2)],
+      topics: ["chatgpt", "claude"],
+      preferencesUrl: "https://ornek.com/abonelik/tercihler?token=t",
+      unsubscribeUrl: "https://ornek.com/abonelik/cik?token=t",
+    });
+    expect(email.subject).toBe("Claude haberi 1 (+1 haber) · Bülten");
+    expect(email.text).toContain("2 yeni haber");
+    expect(email.text).toContain("konular: chatgpt, claude");
+    expect(email.html).toContain('href="https://ornek.com/abonelik/tercihler?token=t"');
+    expect(email.html).toContain('href="https://ornek.com/abonelik/cik?token=t"');
   });
 });

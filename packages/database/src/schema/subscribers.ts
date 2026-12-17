@@ -14,6 +14,7 @@ import {
 import { createdAt, updatedAt } from "./columns";
 import { deliveryStatus, emailEventType, sendFrequency, subscriberStatus } from "./enums";
 import { issues } from "./issues";
+import { stories } from "./stories";
 
 /** Aboneler. E-posta uygulama tarafında küçük harfe çevrilerek saklanır. */
 export const subscribers = pgTable(
@@ -24,6 +25,16 @@ export const subscribers = pgTable(
     status: subscriberStatus("status").notNull().default("pending"),
     lang: varchar("lang", { length: 5 }).notNull().default("tr"),
     frequency: sendFrequency("frequency").notNull().default("weekly"),
+    /** Anlık abonelikte konu filtresi: anahtar kelimeler ("chatgpt", "claude"). */
+    keywords: text("keywords")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Anlık abonelikte kategori filtresi (etiket slug'ları). İkisi de boşsa her haber gider. */
+    categories: text("categories")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Çift onay linkindeki token; onaydan sonra silinir. */
     confirmToken: text("confirm_token"),
     confirmTokenExpiresAt: timestamp("confirm_token_expires_at", { withTimezone: true }),
@@ -96,5 +107,32 @@ export const issueDeliveries = pgTable(
     uniqueIndex("issue_deliveries_issue_subscriber_key").on(t.issueId, t.subscriberId),
     index("issue_deliveries_issue_status_idx").on(t.issueId, t.status),
     index("issue_deliveries_provider_message_idx").on(t.providerMessageId),
+  ],
+);
+
+/**
+ * Anlık abonelikte bir haberin bir aboneye gönderimi. Aynı haber aynı
+ * aboneye ikinci kez gönderilmez.
+ */
+export const instantDeliveries = pgTable(
+  "instant_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subscriberId: uuid("subscriber_id")
+      .notNull()
+      .references(() => subscribers.id, { onDelete: "cascade" }),
+    storyId: uuid("story_id")
+      .notNull()
+      .references(() => stories.id, { onDelete: "cascade" }),
+    status: deliveryStatus("status").notNull().default("sent"),
+    providerMessageId: text("provider_message_id"),
+    error: text("error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("instant_deliveries_subscriber_story_key").on(t.subscriberId, t.storyId),
+    index("instant_deliveries_story_idx").on(t.storyId),
+    index("instant_deliveries_provider_message_idx").on(t.providerMessageId),
   ],
 );

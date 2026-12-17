@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { requireAdmin } from "@/lib/auth/session";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { logout } from "../(auth)/actions";
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             <button type="submit" className="underline hover:text-gray-900">
               Çıkış
             </button>
+            <ThemeToggle />
           </form>
         </div>
       </header>

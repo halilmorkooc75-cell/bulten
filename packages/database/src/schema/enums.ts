@@ -27,7 +27,8 @@ export const subscriberStatus = pgEnum("subscriber_status", [
   "complained",
 ]);
 
-export const sendFrequency = pgEnum("send_frequency", ["weekly", "daily"]);
+/** weekly: haftalık bülten; instant: yeni haber yayınlanınca (filtreye uyanlar) anlık e-posta. */
+export const sendFrequency = pgEnum("send_frequency", ["weekly", "daily", "instant"]);
 
 export const emailEventType = pgEnum("email_event_type", [
   "sent",

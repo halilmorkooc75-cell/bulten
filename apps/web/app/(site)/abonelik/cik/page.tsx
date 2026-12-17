@@ -26,7 +26,7 @@ export default async function UnsubscribePage({
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">Abonelikten çıktınız</h1>
         <p className="text-gray-700">
-          Size bir daha bülten gönderilmeyecek. Fikrinizi değiştirirseniz her zaman yeniden abone
+          Size bir daha e-posta gönderilmeyecek. Fikrinizi değiştirirseniz her zaman yeniden abone
           olabilirsiniz.
         </p>
         <Link href="/" className="inline-block text-blue-700 hover:underline">
@@ -56,7 +56,8 @@ export default async function UnsubscribePage({
       ) : (
         <>
           <p className="text-gray-700">
-            {maskEmail(subscriber.email)} adresine haftalık bülten gönderimini durdurmak üzeresiniz.
+            {maskEmail(subscriber.email)} adresine bülten ve haber e-postalarını durdurmak
+            üzeresiniz.
           </p>
           <form action={unsubscribeAction}>
             <input type="hidden" name="token" value={token} />

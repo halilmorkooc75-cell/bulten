@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { brand } from "@bulten/email-templates";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
@@ -18,18 +19,21 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
               Bülten arşivi
             </Link>
           </nav>
-          <form action="/ara" className="ml-auto" role="search">
-            <label htmlFor="site-search" className="sr-only">
-              Haberlerde ara
-            </label>
-            <input
-              id="site-search"
-              type="search"
-              name="q"
-              placeholder="Haberlerde ara"
-              className="w-40 rounded-md border border-gray-300 px-3 py-1.5 text-sm sm:w-56"
-            />
-          </form>
+          <div className="ml-auto flex items-center gap-2">
+            <form action="/ara" role="search">
+              <label htmlFor="site-search" className="sr-only">
+                Haberlerde ara
+              </label>
+              <input
+                id="site-search"
+                type="search"
+                name="q"
+                placeholder="Haberlerde ara"
+                className="w-40 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm sm:w-56"
+              />
+            </form>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">{children}</main>

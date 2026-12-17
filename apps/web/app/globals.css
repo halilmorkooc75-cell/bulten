@@ -1,5 +1,51 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Koyu tema: sayfalar renkleri Tailwind'in renk değişkenlerinden (--color-*) alır.
+ * <html> üzerinde .dark sınıfı varken bu değişkenleri koyu karşılıklarıyla değiştiriyoruz;
+ * böylece her bileşene ayrı ayrı dark: sınıfı eklemeye gerek kalmıyor.
+ * Gri skala ters çevrilir: "beyaz" yüzey koyu, koyu metin açık olur.
+ */
+.dark {
+  color-scheme: dark;
+
+  --color-white: oklch(20% 0.018 262);
+  --color-black: oklch(98.5% 0.002 262);
+  --color-gray-50: oklch(16% 0.016 262);
+  --color-gray-100: oklch(25% 0.02 262);
+  --color-gray-200: oklch(30% 0.022 262);
+  --color-gray-300: oklch(38% 0.024 262);
+  --color-gray-400: oklch(55% 0.022 262);
+  --color-gray-500: oklch(71% 0.018 262);
+  --color-gray-600: oklch(77% 0.014 262);
+  --color-gray-700: oklch(85% 0.01 262);
+  --color-gray-800: oklch(91% 0.006 262);
+  --color-gray-900: oklch(95% 0.003 262);
+  --color-gray-950: oklch(98.5% 0.002 262);
+
+  --color-red-50: oklch(26% 0.06 25);
+  --color-red-200: oklch(42% 0.1 25);
+  --color-red-700: oklch(76% 0.13 25);
+  --color-red-800: oklch(83% 0.1 25);
+  --color-red-900: oklch(89% 0.06 25);
+
+  --color-green-50: oklch(26% 0.05 155);
+  --color-green-200: oklch(42% 0.08 155);
+  --color-green-800: oklch(84% 0.11 155);
+  --color-green-900: oklch(90% 0.07 155);
+
+  --color-blue-50: oklch(26% 0.06 258);
+  --color-blue-500: oklch(80% 0.1 255);
+  --color-blue-600: oklch(72% 0.13 255);
+  --color-blue-700: oklch(78% 0.11 255);
+  --color-blue-900: oklch(89% 0.05 258);
+
+  --color-amber-50: oklch(27% 0.05 75);
+  --color-amber-900: oklch(90% 0.08 85);
 }

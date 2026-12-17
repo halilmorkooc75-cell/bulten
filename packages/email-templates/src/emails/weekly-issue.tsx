@@ -19,6 +19,8 @@ export interface WeeklyIssueEmailProps {
   issue: { number: number; title: string; intro: string | null; url: string };
   stories: IssueEmailStory[];
   unsubscribeUrl: string;
+  /** Haftalık/anlık seçimi ve konu filtresi sayfası. */
+  preferencesUrl: string;
 }
 
 const muted = { color: brand.colors.muted };
@@ -31,11 +33,59 @@ function host(url: string): string {
   }
 }
 
+/** Tek haber kartı: başlık, "Ne oldu?", "Neden önemli?" ve kaynak. */
+export function StoryBlock({ story, first }: { story: IssueEmailStory; first: boolean }) {
+  return (
+    <Section
+      style={{
+        borderTop: `1px solid ${brand.colors.border}`,
+        marginTop: first ? 24 : 0,
+        paddingTop: 8,
+      }}
+    >
+      <Heading
+        as="h2"
+        style={{ fontSize: 18, fontWeight: 700, lineHeight: "24px", margin: "16px 0 8px" }}
+      >
+        <Link href={story.url} style={{ color: "#000000", textDecoration: "none" }}>
+          {story.title}
+        </Link>
+      </Heading>
+      <Text
+        style={{
+          color: brand.colors.text,
+          fontSize: 15,
+          lineHeight: "24px",
+          margin: "0 0 8px",
+        }}
+      >
+        <strong>Ne oldu?</strong> {story.whatHappened}
+      </Text>
+      <Text
+        style={{
+          color: brand.colors.text,
+          fontSize: 15,
+          lineHeight: "24px",
+          margin: "0 0 8px",
+        }}
+      >
+        <strong>Neden önemli?</strong> {story.whyItMatters}
+      </Text>
+      <Text style={{ fontSize: 13, margin: "0 0 16px" }}>
+        <Link href={story.sourceUrl} style={{ color: brand.colors.accent }}>
+          Kaynak: {host(story.sourceUrl)} →
+        </Link>
+      </Text>
+    </Section>
+  );
+}
+
 export function WeeklyIssueEmail({
   siteUrl,
   issue,
   stories,
   unsubscribeUrl,
+  preferencesUrl,
 }: WeeklyIssueEmailProps) {
   const preview = issue.intro?.split("\n")[0]?.slice(0, 140) ?? stories[0]?.title ?? issue.title;
   return (
@@ -47,6 +97,10 @@ export function WeeklyIssueEmail({
           Bu e-postayı {brand.name} haftalık bültenine abone olduğunuz için aldınız.{" "}
           <Link href={issue.url} style={muted}>
             Tarayıcıda görüntüle
+          </Link>{" "}
+          ·{" "}
+          <Link href={preferencesUrl} style={muted}>
+            Tercihleri değiştir
           </Link>{" "}
           ·{" "}
           <Link href={unsubscribeUrl} style={muted}>
@@ -74,48 +128,7 @@ export function WeeklyIssueEmail({
         </Text>
       ))}
       {stories.map((story, i) => (
-        <Section
-          key={story.url}
-          style={{
-            borderTop: `1px solid ${brand.colors.border}`,
-            marginTop: i === 0 ? 24 : 0,
-            paddingTop: 8,
-          }}
-        >
-          <Heading
-            as="h2"
-            style={{ fontSize: 18, fontWeight: 700, lineHeight: "24px", margin: "16px 0 8px" }}
-          >
-            <Link href={story.url} style={{ color: "#000000", textDecoration: "none" }}>
-              {story.title}
-            </Link>
-          </Heading>
-          <Text
-            style={{
-              color: brand.colors.text,
-              fontSize: 15,
-              lineHeight: "24px",
-              margin: "0 0 8px",
-            }}
-          >
-            <strong>Ne oldu?</strong> {story.whatHappened}
-          </Text>
-          <Text
-            style={{
-              color: brand.colors.text,
-              fontSize: 15,
-              lineHeight: "24px",
-              margin: "0 0 8px",
-            }}
-          >
-            <strong>Neden önemli?</strong> {story.whyItMatters}
-          </Text>
-          <Text style={{ fontSize: 13, margin: "0 0 16px" }}>
-            <Link href={story.sourceUrl} style={{ color: brand.colors.accent }}>
-              Kaynak: {host(story.sourceUrl)} →
-            </Link>
-          </Text>
-        </Section>
+        <StoryBlock key={story.url} story={story} first={i === 0} />
       ))}
     </EmailLayout>
   );
