@@ -108,12 +108,22 @@ export async function sendSubscriptionConfirmation(to: string, link: string): Pr
   await send({ to, link, tag: "abonelik", ...email });
 }
 
-export async function sendMemberLoginLink(to: string, link: string): Promise<void> {
+export async function sendMemberVerification(to: string, link: string): Promise<void> {
   await send({
     to,
     link,
-    tag: "uye-giris",
-    subject: `${brand.name} giriş bağlantınız`,
-    text: `${brand.name} sitesine giriş yapmak için bu bağlantıyı açın (30 dakika geçerli):\n\n${link}\n\nGiriş yaptıktan sonra hangi haberleri e-postayla almak istediğinizi seçebilirsiniz.\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`,
+    tag: "uye-kayit",
+    subject: `${brand.name} hesabınızı doğrulayın`,
+    text: `${brand.name} hesabınızı açmak için bu bağlantıyı açın (1 saat geçerli):\n\n${link}\n\nSonra e-posta adresiniz ve şifrenizle giriş yapıp hangi haberleri almak istediğinizi seçebilirsiniz.\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; hesap açılmaz.`,
+  });
+}
+
+export async function sendPasswordReset(to: string, link: string): Promise<void> {
+  await send({
+    to,
+    link,
+    tag: "uye-sifre",
+    subject: `${brand.name} şifre yenileme`,
+    text: `${brand.name} şifrenizi yenilemek için bu bağlantıyı açın (1 saat geçerli):\n\n${link}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.`,
   });
 }

@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { subscriptionsOpen } from "@/lib/mail";
-import { LoginForm } from "./login-form";
 
 /**
  * Sayfalardaki abonelik kutusu. Abonelik yalnız giriş yapmış kişilere açık:
- * giriş yapılmadıysa e-postayla giriş formu, yapıldıysa abonelik durumu görünür.
+ * giriş yapılmadıysa kayıt/giriş düğmeleri, yapıldıysa abonelik durumu görünür.
  * Durum sunucudan okunduğu için sayfa yenilense de kaybolmaz.
  */
-export async function SubscribeForm({ source = "web" }: { source?: string }) {
+export async function SubscribeForm(_props: { source?: string }) {
   const member = await getCurrentMember();
 
   if (member?.status === "active") {
@@ -45,11 +44,24 @@ export async function SubscribeForm({ source = "web" }: { source?: string }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <p className="text-sm text-gray-700">
-        Haberleri e-postayla almak için e-posta adresinizle giriş yapın, sonra konularınızı seçin.
+        Haberleri e-postayla almak için ücretsiz hesap açın, sonra konularınızı seçin.
       </p>
-      <LoginForm idPrefix={source} label="Giriş yap ve abone ol" />
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href="/kayit"
+          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
+        >
+          Kayıt ol
+        </Link>
+        <Link
+          href="/giris"
+          className="rounded-md px-4 py-2 text-sm font-semibold text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50"
+        >
+          Giriş yap
+        </Link>
+      </div>
     </div>
   );
 }

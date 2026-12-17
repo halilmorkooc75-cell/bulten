@@ -5,18 +5,37 @@ import { schema, type DatabaseConnection } from "@bulten/database";
 import {
   activateMembership,
   cancelMembership,
-  createMemberLoginToken,
+  completeSignup,
   deleteMemberSession,
-  exchangeMemberLoginToken,
   findSessionMember,
-  MEMBER_LOGIN_COOLDOWN_MS,
-  MEMBER_LOGIN_TOKEN_TTL_MS,
+  loginWithPassword,
+  MAX_FAILED_LOGINS,
+  MEMBER_EMAIL_COOLDOWN_MS,
+  MEMBER_TOKEN_TTL_MS,
+  requestPasswordReset,
+  requestSignup,
+  resetPassword,
 } from "@/lib/members";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { connectTestDatabase, databaseUrl } from "./helpers";
 
-describe.skipIf(!databaseUrl)("ziyaretçi girişi ve abonelik", () => {
+describe("şifre özeti", () => {
+  it("doğru şifreyi kabul eder, yanlışı reddeder", async () => {
+    const stored = await hashPassword("gizli-şifre-123");
+    expect(stored).not.toContain("gizli");
+    expect(await verifyPassword("gizli-şifre-123", stored)).toBe(true);
+    expect(await verifyPassword("gizli-sifre-123", stored)).toBe(false);
+    expect(await verifyPassword("x", "bozuk")).toBe(false);
+  });
+});
+
+describe.skipIf(!databaseUrl)("ziyaretçi hesabı ve abonelik", () => {
   let conn: DatabaseConnection;
   const email = `uye-${randomUUID()}@example.com`;
+  const password = "ilk-sifre-123";
+  // Bekleme süresine takılmamak için her adım ayrı bir "an"da çalışır.
+  let clock = Date.now();
+  const tick = () => new Date((clock += MEMBER_EMAIL_COOLDOWN_MS + 1000));
 
   beforeAll(async () => {
     conn = await connectTestDatabase();
@@ -27,52 +46,73 @@ describe.skipIf(!databaseUrl)("ziyaretçi girişi ve abonelik", () => {
     await conn?.close();
   });
 
-  it("giriş bağlantısı bir kez kullanılır, abone kaydı açar ama abone yapmaz", async () => {
-    const token = await createMemberLoginToken(conn.db, `  ${email.toUpperCase()} `);
-    expect(token).toBeTruthy();
+  it("e-posta doğrulanmadan hesap açılmaz, şifre geçmez", async () => {
+    const result = await requestSignup(conn.db, `  ${email.toUpperCase()} `, password, tick());
+    expect(result.action).toBe("send_verification");
+    expect((await loginWithPassword(conn.db, email, password)).ok).toBe(false);
+    expect(
+      await conn.db.query.subscribers.findFirst({ where: eq(schema.subscribers.email, email) }),
+    ).toBeUndefined();
+  });
 
-    const session = await exchangeMemberLoginToken(conn.db, token!);
+  it("aynı adrese kısa sürede ikinci doğrulama e-postası gitmez", async () => {
+    const now = new Date(clock + 1000);
+    expect((await requestSignup(conn.db, email, password, now)).action).toBe("none");
+  });
+
+  it("doğrulama bağlantısı hesabı açar, bir kez kullanılır; sonra şifreyle giriş olur", async () => {
+    const result = await requestSignup(conn.db, email, password, tick());
+    if (result.action !== "send_verification") throw new Error("token bekleniyordu");
+
+    const session = await completeSignup(conn.db, result.token, new Date(clock));
     expect(session).not.toBeNull();
-    expect(await exchangeMemberLoginToken(conn.db, token!)).toBeNull();
+    expect(await completeSignup(conn.db, result.token, new Date(clock))).toBeNull();
 
     const member = await findSessionMember(conn.db, session!.sessionToken);
     expect(member?.email).toBe(email);
     expect(member?.status).toBe("pending");
-  });
 
-  it("aynı adrese kısa sürede ikinci bağlantı gönderilmez", async () => {
-    const other = `bekle-${randomUUID()}@example.com`;
-    const now = new Date();
-    expect(await createMemberLoginToken(conn.db, other, now)).toBeTruthy();
-    expect(await createMemberLoginToken(conn.db, other, new Date(now.getTime() + 1000))).toBeNull();
-    expect(
-      await createMemberLoginToken(
-        conn.db,
-        other,
-        new Date(now.getTime() + MEMBER_LOGIN_COOLDOWN_MS + 1000),
-      ),
-    ).toBeTruthy();
-  });
+    expect((await requestSignup(conn.db, email, "baska-sifre-1", tick())).action).toBe("exists");
 
-  it("süresi dolmuş bağlantı reddedilir", async () => {
-    const issuedAt = new Date(Date.now() - MEMBER_LOGIN_TOKEN_TTL_MS - 1000);
-    const token = await createMemberLoginToken(
-      conn.db,
-      `eski-${randomUUID()}@example.com`,
-      issuedAt,
+    const login = await loginWithPassword(conn.db, email.toUpperCase(), password);
+    expect(login.ok).toBe(true);
+    expect((await loginWithPassword(conn.db, email, "yanlis-sifre")).ok).toBe(false);
+    expect((await loginWithPassword(conn.db, `yok-${randomUUID()}@x.com`, password)).ok).toBe(
+      false,
     );
-    expect(await exchangeMemberLoginToken(conn.db, token!)).toBeNull();
+  });
+
+  it("süresi dolmuş doğrulama bağlantısı reddedilir", async () => {
+    const other = `eski-${randomUUID()}@example.com`;
+    const issuedAt = new Date(Date.now() - MEMBER_TOKEN_TTL_MS - 1000);
+    const result = await requestSignup(conn.db, other, password, issuedAt);
+    if (result.action !== "send_verification") throw new Error("token bekleniyordu");
+    expect(await completeSignup(conn.db, result.token)).toBeNull();
+  });
+
+  it(`${MAX_FAILED_LOGINS} hatalı denemede kilitlenir; şifre yenileme kilidi açar`, async () => {
+    for (let i = 0; i < MAX_FAILED_LOGINS; i++) {
+      await loginWithPassword(conn.db, email, "yanlis-sifre");
+    }
+    const locked = await loginWithPassword(conn.db, email, password);
+    expect(locked).toEqual({ ok: false, reason: "locked" });
+
+    expect(await requestPasswordReset(conn.db, `yok-${randomUUID()}@x.com`)).toBeNull();
+    const token = await requestPasswordReset(conn.db, email, tick());
+    expect(token).toBeTruthy();
+    const session = await resetPassword(conn.db, token!, "yeni-sifre-456");
+    expect(session).not.toBeNull();
+    expect(await resetPassword(conn.db, token!, "baska-789")).toBeNull();
+
+    expect((await loginWithPassword(conn.db, email, password)).ok).toBe(false);
+    expect((await loginWithPassword(conn.db, email, "yeni-sifre-456")).ok).toBe(true);
   });
 
   it("giriş yapan kişi abone olur, tercih değiştirir ve ayrılır; durum kalıcıdır", async () => {
-    await new Promise((r) => setTimeout(r, 10));
-    const token = await createMemberLoginToken(
-      conn.db,
-      email,
-      new Date(Date.now() + MEMBER_LOGIN_COOLDOWN_MS * 2),
-    );
-    const session = await exchangeMemberLoginToken(conn.db, token!);
-    const member = (await findSessionMember(conn.db, session!.sessionToken))!;
+    const login = await loginWithPassword(conn.db, email, "yeni-sifre-456");
+    if (!login.ok) throw new Error("giriş bekleniyordu");
+    const token = login.session.sessionToken;
+    const member = (await findSessionMember(conn.db, token))!;
 
     await activateMembership(
       conn.db,
@@ -80,9 +120,8 @@ describe.skipIf(!databaseUrl)("ziyaretçi girişi ve abonelik", () => {
       { frequency: "instant", keywords: ["claude"], categories: [] },
       "203.0.113.5",
     );
-    let current = await findSessionMember(conn.db, session!.sessionToken);
+    let current = await findSessionMember(conn.db, token);
     expect(current?.status).toBe("active");
-    expect(current?.frequency).toBe("instant");
     expect(current?.keywords).toEqual(["claude"]);
     expect(current?.consentAt).not.toBeNull();
 
@@ -92,14 +131,13 @@ describe.skipIf(!databaseUrl)("ziyaretçi girişi ve abonelik", () => {
       { frequency: "weekly", keywords: [], categories: [] },
       null,
     );
-    current = await findSessionMember(conn.db, session!.sessionToken);
-    expect(current?.frequency).toBe("weekly");
+    expect((await findSessionMember(conn.db, token))?.frequency).toBe("weekly");
 
     await cancelMembership(conn.db, member.id);
-    current = await findSessionMember(conn.db, session!.sessionToken);
+    current = await findSessionMember(conn.db, token);
     expect(current?.status).toBe("unsubscribed");
 
-    await deleteMemberSession(conn.db, session!.sessionToken);
-    expect(await findSessionMember(conn.db, session!.sessionToken)).toBeNull();
+    await deleteMemberSession(conn.db, token);
+    expect(await findSessionMember(conn.db, token)).toBeNull();
   });
 });

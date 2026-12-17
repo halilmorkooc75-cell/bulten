@@ -10,6 +10,11 @@ import { cancelMembershipAction, memberLogout, saveMembershipAction } from "../a
 export const metadata: Metadata = { title: "Hesabım", robots: { index: false } };
 
 const messages: Record<string, { text: string; ok: boolean }> = {
+  hosgeldin: {
+    text: "Hesabınız açıldı. Şimdi hangi haberleri almak istediğinizi seçin.",
+    ok: true,
+  },
+  "sifre-yenilendi": { text: "Yeni şifreniz kaydedildi.", ok: true },
   "abone-oldu": {
     text: "Aboneliğiniz başladı. Seçtiğiniz haberler e-postanıza gelecek.",
     ok: true,
