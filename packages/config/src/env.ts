@@ -33,6 +33,17 @@ const fields = {
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   /** Bülten giriş yazısı için Gemini modeli. */
   GEMINI_INTRO_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+  /**
+   * Gmail ile gönderim (alan adı gerekmez, günde ~500 e-posta). Tanımlıysa e-postalar
+   * Resend yerine bu hesabın SMTP sunucusundan, uygulama şifresiyle gönderilir.
+   */
+  GMAIL_USER: z.email().optional(),
+  /** Google hesabında oluşturulan 16 harflik uygulama şifresi (boşluklar önemsiz). */
+  GMAIL_APP_PASSWORD: z
+    .string()
+    .transform((value) => value.replace(/\s+/g, ""))
+    .pipe(z.string().length(16))
+    .optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   /** Giden e-postaların gönderen adresi, ör. "Bülten <bulten@ornek.com>". */
   EMAIL_FROM: z.string().min(3).optional(),

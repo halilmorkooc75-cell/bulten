@@ -14,6 +14,8 @@ export const env = parseEnv([
   "AUTO_PUBLISH",
   "FETCH_INTERVAL_MINUTES",
   "SITE_URL",
+  "GMAIL_USER",
+  "GMAIL_APP_PASSWORD",
   "RESEND_API_KEY",
   "EMAIL_FROM",
   "EMAIL_REPLY_TO",

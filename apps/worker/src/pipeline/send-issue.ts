@@ -172,7 +172,7 @@ export async function sendIssue(
       .innerJoin(subscribers, eq(issueDeliveries.subscriberId, subscribers.id))
       .where(and(eq(issueDeliveries.issueId, issueId), eq(issueDeliveries.status, "pending")))
       .orderBy(asc(issueDeliveries.id))
-      .limit(BATCH_SIZE);
+      .limit(mailer.maxBatchSize ?? BATCH_SIZE);
     if (batch.length === 0) break;
 
     // Liste çıkarıldıktan sonra ayrılan ya da adresi geçersizleşen aboneye gönderme.

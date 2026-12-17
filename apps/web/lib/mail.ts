@@ -1,5 +1,7 @@
 import "server-only";
+import nodemailer from "nodemailer";
 import { Resend } from "resend";
+import { emailTransport, type EmailTransport } from "@bulten/config/email";
 import { brand, renderConfirmSubscription } from "@bulten/email-templates";
 import { parseEnv } from "@bulten/config/env";
 
@@ -13,19 +15,31 @@ interface Mail {
   link: string;
 }
 
-/** E-posta servisi (Resend anahtarı ve gönderen adresi) ayarlı mı. */
+const EMAIL_KEYS = [
+  "GMAIL_USER",
+  "GMAIL_APP_PASSWORD",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+  "EMAIL_REPLY_TO",
+] as const;
+
+function transport(): EmailTransport | null {
+  return emailTransport(parseEnv([...EMAIL_KEYS]));
+}
+
+/** E-posta servisi (Gmail ya da Resend) ayarlı mı. */
 export function emailEnabled(): boolean {
-  const { RESEND_API_KEY, EMAIL_FROM } = parseEnv(["RESEND_API_KEY", "EMAIL_FROM"]);
-  return Boolean(RESEND_API_KEY && EMAIL_FROM);
+  return transport() !== null;
 }
 
 /**
- * Abonelik formu açık mı. Canlıda yalnız e-posta servisi ayarlıysa; yerel
- * geliştirmede her zaman (onay bağlantısı konsola yazılır).
+ * Abonelik formu açık mı. Canlıda yalnız e-posta servisi herkese gönderebiliyorsa;
+ * yerel geliştirmede her zaman (onay bağlantısı konsola yazılır).
  */
 export function subscriptionsOpen(): boolean {
   if (process.env.NODE_ENV !== "production") return true;
-  return emailEnabled() && !usesResendTestSender();
+  const current = transport();
+  return current !== null && !usesResendTestSender(current);
 }
 
 /**
@@ -33,25 +47,43 @@ export function subscriptionsOpen(): boolean {
  * Resend hesabının sahibine mail atabilir. Bu durumda admin giriş maili çalışır
  * ama abonelere onay maili gidemeyeceği için abonelik kapalı kalır.
  */
-function usesResendTestSender(): boolean {
-  const { EMAIL_FROM } = parseEnv(["EMAIL_FROM"]);
-  return /@resend\.dev>?\s*$/i.test(EMAIL_FROM ?? "");
+function usesResendTestSender(current: EmailTransport): boolean {
+  return current.kind === "resend" && /@resend\.dev>?\s*$/i.test(current.from);
 }
 
 /**
- * İşlemsel e-posta gönderir. RESEND_API_KEY ve EMAIL_FROM tanımlı değilse
- * (yerel geliştirme) e-posta yerine bağlantı sunucu konsoluna yazılır.
+ * İşlemsel e-posta gönderir: Gmail tanımlıysa onunla, değilse Resend ile. İkisi de
+ * yoksa (yerel geliştirme) e-posta yerine bağlantı sunucu konsoluna yazılır.
  */
 async function send(mail: Mail): Promise<void> {
-  const { RESEND_API_KEY, EMAIL_FROM } = parseEnv(["RESEND_API_KEY", "EMAIL_FROM"]);
-
-  if (!RESEND_API_KEY || !EMAIL_FROM) {
+  const current = transport();
+  if (!current) {
     console.log(`[${mail.tag}] e-posta servisi ayarlı değil, bağlantı (${mail.to}): ${mail.link}`);
     return;
   }
 
-  const { error } = await new Resend(RESEND_API_KEY).emails.send({
-    from: EMAIL_FROM,
+  if (current.kind === "gmail") {
+    await nodemailer
+      .createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: current.user, pass: current.appPassword },
+      })
+      .sendMail({
+        from: current.from,
+        replyTo: current.replyTo,
+        to: mail.to,
+        subject: mail.subject,
+        text: mail.text,
+        ...(mail.html ? { html: mail.html } : {}),
+      });
+    return;
+  }
+
+  const { error } = await new Resend(current.apiKey).emails.send({
+    from: current.from,
+    replyTo: current.replyTo,
     to: mail.to,
     subject: mail.subject,
     text: mail.text,

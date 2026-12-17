@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./env": "./src/env.ts",
+    "./email": "./src/email.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./queues": "./src/queues.ts",
     "./topics": "./src/topics.ts"
