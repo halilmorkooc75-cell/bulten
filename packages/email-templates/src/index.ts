@@ -5,12 +5,14 @@ import {
   ConfirmSubscriptionEmail,
   type ConfirmSubscriptionEmailProps,
 } from "./emails/confirm-subscription";
+import { InstantAlertEmail, type InstantAlertEmailProps } from "./emails/instant-alert";
 import { WeeklyIssueEmail, type WeeklyIssueEmailProps } from "./emails/weekly-issue";
 
 export { brand };
 export type { IssueEmailStory, WeeklyIssueEmailProps } from "./emails/weekly-issue";
 export type { ConfirmSubscriptionEmailProps } from "./emails/confirm-subscription";
-export { WeeklyIssueEmail, ConfirmSubscriptionEmail };
+export type { InstantAlertEmailProps } from "./emails/instant-alert";
+export { WeeklyIssueEmail, ConfirmSubscriptionEmail, InstantAlertEmail };
 
 export interface RenderedEmail {
   subject: string;
@@ -23,6 +25,8 @@ export interface RenderedEmail {
  * gönderimde her abone için gerçek bağlantıyla değiştirilir.
  */
 export const UNSUBSCRIBE_PLACEHOLDER = "https://bulten.invalid/__abonelikten_cik__";
+/** Aynı şekilde abonenin "tercihleri değiştir" bağlantısı. */
+export const PREFERENCES_PLACEHOLDER = "https://bulten.invalid/__tercihler__";
 
 async function renderBoth(element: ReactElement): Promise<{ html: string; text: string }> {
   const [html, text] = await Promise.all([
@@ -42,20 +46,32 @@ async function renderBoth(element: ReactElement): Promise<{ html: string; text: 
 }
 
 export async function renderWeeklyIssue(
-  props: Omit<WeeklyIssueEmailProps, "unsubscribeUrl">,
+  props: Omit<WeeklyIssueEmailProps, "unsubscribeUrl" | "preferencesUrl">,
 ): Promise<RenderedEmail> {
   const body = await renderBoth(
-    createElement(WeeklyIssueEmail, { ...props, unsubscribeUrl: UNSUBSCRIBE_PLACEHOLDER }),
+    createElement(WeeklyIssueEmail, {
+      ...props,
+      unsubscribeUrl: UNSUBSCRIBE_PLACEHOLDER,
+      preferencesUrl: PREFERENCES_PLACEHOLDER,
+    }),
   );
   return { subject: `${props.issue.title} · ${brand.name}`, ...body };
 }
 
-/** Yer tutucuyu abonenin kendi çıkış bağlantısıyla değiştirir. */
-export function personalize(email: RenderedEmail, unsubscribeUrl: string): RenderedEmail {
+/** Yer tutucuları abonenin kendi çıkış ve tercih bağlantılarıyla değiştirir. */
+export function personalize(
+  email: RenderedEmail,
+  unsubscribeUrl: string,
+  preferencesUrl: string = unsubscribeUrl,
+): RenderedEmail {
+  const fill = (body: string, escape: (url: string) => string) =>
+    body
+      .replaceAll(UNSUBSCRIBE_PLACEHOLDER, escape(unsubscribeUrl))
+      .replaceAll(PREFERENCES_PLACEHOLDER, escape(preferencesUrl));
   return {
     subject: email.subject,
-    html: email.html.replaceAll(UNSUBSCRIBE_PLACEHOLDER, unsubscribeUrl.replaceAll("&", "&amp;")),
-    text: email.text.replaceAll(UNSUBSCRIBE_PLACEHOLDER, unsubscribeUrl),
+    html: fill(email.html, (url) => url.replaceAll("&", "&amp;")),
+    text: fill(email.text, (url) => url),
   };
 }
 
@@ -64,4 +80,12 @@ export async function renderConfirmSubscription(
 ): Promise<RenderedEmail> {
   const body = await renderBoth(createElement(ConfirmSubscriptionEmail, props));
   return { subject: `${brand.name} aboneliğinizi onaylayın`, ...body };
+}
+
+/** Anlık haber e-postası; her abone için ayrı çizilir (haberler aboneye göre değişir). */
+export async function renderInstantAlert(props: InstantAlertEmailProps): Promise<RenderedEmail> {
+  const body = await renderBoth(createElement(InstantAlertEmail, props));
+  const first = props.stories[0]?.title ?? "Yeni haberler";
+  const more = props.stories.length > 1 ? ` (+${props.stories.length - 1} haber)` : "";
+  return { subject: `${first}${more} · ${brand.name}`, ...body };
 }

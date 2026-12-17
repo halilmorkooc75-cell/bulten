@@ -20,8 +20,8 @@ export function ConfirmSubscriptionEmail({ siteUrl, confirmUrl }: ConfirmSubscri
         Aboneliğinizi onaylayın
       </Heading>
       <Text style={{ color: brand.colors.text, fontSize: 16, lineHeight: "26px" }}>
-        {brand.name} haftalık yapay zekâ bültenine abone olmak için aşağıdaki düğmeye tıklayın.
-        Bağlantı 48 saat geçerlidir.
+        {brand.name} yapay zekâ haberleri e-posta aboneliğinizi başlatmak için aşağıdaki düğmeye
+        tıklayın. Bağlantı 48 saat geçerlidir.
       </Text>
       <Button
         href={confirmUrl}

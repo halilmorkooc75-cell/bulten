@@ -30,6 +30,9 @@ export default function PrivacyPage() {
       <ul className="list-disc space-y-1 pl-5">
         <li>E-posta adresiniz,</li>
         <li>
+          haftalık bülten ya da anlık haber tercihiniz ve seçtiğiniz konu/kategori filtreleri,
+        </li>
+        <li>
           abonelik ve onay tarihleriniz ile onay sırasındaki IP adresiniz (rızanızın kanıtı olarak),
         </li>
         <li>bültenlerimizin size ulaşıp ulaşmadığı ve açılıp tıklandığı bilgisi.</li>
@@ -37,9 +40,10 @@ export default function PrivacyPage() {
 
       <h2>Hangi amaçla ve hangi hukuki sebeple?</h2>
       <p>
-        Verilerinizi yalnızca size haftalık bülteni göndermek, aboneliğinizi yönetmek ve gönderim
-        kalitesini ölçmek amacıyla, açık rızanıza (KVKK m. 5/1) dayanarak işliyoruz. Ticari
-        elektronik ileti onayınız çift onay yöntemiyle alınır.
+        Verilerinizi yalnızca size haftalık bülteni ya da seçtiğiniz konulardaki anlık haberleri
+        göndermek, aboneliğinizi yönetmek ve gönderim kalitesini ölçmek amacıyla, açık rızanıza
+        (KVKK m. 5/1) dayanarak işliyoruz. Ticari elektronik ileti onayınız çift onay yöntemiyle
+        alınır.
       </p>
 
       <h2>Kimlere aktarıyoruz?</h2>

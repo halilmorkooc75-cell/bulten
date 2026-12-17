@@ -13,6 +13,7 @@ import { ResendMailer, type Mailer } from "./email/mailer";
 import { env } from "./env";
 import { fetchSource, SUMMARIZE_DELAY_MS } from "./jobs/ingest";
 import { writeIssueIntro } from "./pipeline/intro";
+import { sendInstantAlerts } from "./pipeline/send-instant";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
 import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize";
 
@@ -22,8 +23,9 @@ import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize"
  *
  * Sırasıyla: kaynakları tarar, bekleyen hikâyeleri özetler, admin panelinin
  * kuyruğa bıraktığı işleri (giriş yazısı, test e-postası) yapar ve zamanı
- * gelen bültenleri gönderir. Sonra kapanır. Redis'i yalnızca panelden gelen
- * işleri okumak için kullanır; böylece ücretsiz Redis kotası aşılmaz.
+ * gelen bültenleri gönderir; en sonda yeni yayınlanan haberleri anlık
+ * abonelere iletir. Sonra kapanır. Redis'i yalnızca panelden gelen işleri
+ * okumak için kullanır; böylece ücretsiz Redis kotası aşılmaz.
  */
 
 /**
@@ -200,12 +202,26 @@ async function sendDue() {
   }
 }
 
+/** Yeni yayınlanan haberleri anlık aboneliği olanlara, seçtikleri konulara göre gönderir. */
+async function sendInstant() {
+  if (!mailer) {
+    console.warn("[instant] RESEND_API_KEY/EMAIL_FROM yok: anlık e-postalar atlandı.");
+    return;
+  }
+  const report = await sendInstantAlerts(db, mailer, { siteUrl: env.SITE_URL, batchDelayMs: 600 });
+  console.log(
+    `[instant] ${report.subscribers} anlık abone, ${report.emails} e-posta (${report.stories} haber)` +
+      (report.failed ? `, ${report.failed} başarısız` : ""),
+  );
+}
+
 try {
   await db.execute(sql`select 1`);
   await step("panel işleri", panelJobs);
   await step("bülten gönderimi", sendDue);
   await step("toplama", ingest);
   await step("özetleme", summarize);
+  await step("anlık e-postalar", sendInstant);
 } finally {
   await closeDb();
   console.log(`[run-once] bitti (${Math.round((Date.now() - started) / 1000)} sn)`);
