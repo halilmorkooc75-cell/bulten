@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { brand } from "@bulten/email-templates";
-import { formatLongDate, hostname } from "@/components/site/format";
+import { formatDateTime, hostname } from "@/components/site/format";
 import { CategoryPills } from "@/components/site/story-card";
 import { SubscribeForm } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
@@ -59,7 +59,11 @@ export default async function StoryPage({ params }: Params) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <header className="space-y-3">
-        <p className="text-sm text-gray-500">{formatLongDate(story.publishedAt)}</p>
+        {story.publishedAt && (
+          <time dateTime={story.publishedAt.toISOString()} className="block text-sm text-gray-500">
+            {formatDateTime(story.publishedAt)}
+          </time>
+        )}
         <h1 className="text-3xl font-bold leading-tight tracking-tight text-black">
           {summary.title}
         </h1>
