@@ -9,7 +9,8 @@ import {
 } from "@bulten/config/queues";
 import { createDatabase, schema } from "@bulten/database";
 import { createAiProvider } from "./ai/provider";
-import { ResendMailer, type Mailer } from "./email/mailer";
+import { emailTransport } from "@bulten/config/email";
+import { createMailer, type Mailer } from "./email/mailer";
 import { env } from "./env";
 import { fetchSource, SUMMARIZE_DELAY_MS } from "./jobs/ingest";
 import { writeIssueIntro } from "./pipeline/intro";
@@ -44,10 +45,7 @@ const started = Date.now();
 
 const ai = createAiProvider(env);
 const introWriter = ai?.introWriter ?? null;
-const mailer: Mailer | null =
-  env.RESEND_API_KEY && env.EMAIL_FROM
-    ? new ResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, env.EMAIL_REPLY_TO)
-    : null;
+const mailer: Mailer | null = createMailer(emailTransport(env));
 
 async function step(name: string, fn: () => Promise<void>) {
   try {
@@ -187,7 +185,7 @@ async function panelJobs() {
 async function sendDue() {
   if (!mailer) {
     // Alan adı/Resend ayarlanana kadar bültenler "zamanlandı" durumunda bekler.
-    console.warn("[send-issue] RESEND_API_KEY/EMAIL_FROM yok: bülten gönderimi atlandı.");
+    console.warn("[send-issue] e-posta servisi ayarlı değil: bülten gönderimi atlandı.");
     return;
   }
   await claimDueIssues(db);
@@ -205,7 +203,7 @@ async function sendDue() {
 /** Yeni yayınlanan haberleri anlık aboneliği olanlara, seçtikleri konulara göre gönderir. */
 async function sendInstant() {
   if (!mailer) {
-    console.warn("[instant] RESEND_API_KEY/EMAIL_FROM yok: anlık e-postalar atlandı.");
+    console.warn("[instant] e-posta servisi ayarlı değil: anlık e-postalar atlandı.");
     return;
   }
   const report = await sendInstantAlerts(db, mailer, { siteUrl: env.SITE_URL, batchDelayMs: 600 });

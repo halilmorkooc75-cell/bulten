@@ -1,4 +1,6 @@
+import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
+import type { EmailTransport } from "@bulten/config/email";
 
 export interface OutgoingEmail {
   to: string;
@@ -13,7 +15,13 @@ export interface OutgoingEmail {
 export class PermanentSendError extends Error {}
 
 export interface Mailer {
-  /** En çok 100 e-posta. Dönen kimlikler gönderilenlerle aynı sırada. */
+  /**
+   * Bir çağrıda gönderilecek en fazla e-posta (varsayılan 100). Toplu API'si
+   * olmayan servislerde 1: her e-posta ayrı kaydedilir, hata olursa gönderilmiş
+   * olan bir daha gitmez.
+   */
+  readonly maxBatchSize?: number;
+  /** En çok maxBatchSize e-posta. Dönen kimlikler gönderilenlerle aynı sırada. */
   sendBatch(emails: OutgoingEmail[], idempotencyKey: string): Promise<string[]>;
 }
 
@@ -48,6 +56,64 @@ export class ResendMailer implements Mailer {
     }
     return data.data.map((item) => item.id);
   }
+}
+
+/**
+ * Gmail SMTP ile gönderim (uygulama şifresi). Gmail toplu gönderim API'si sunmaz;
+ * e-postalar tek bağlantı üzerinden sırayla gider. Günlük sınır (~500) dolunca Gmail
+ * geçici hata verir ve iş sonraki çalışmada yeniden denenir.
+ */
+export class GmailMailer implements Mailer {
+  readonly maxBatchSize = 1;
+  private readonly transporter: Transporter;
+
+  constructor(
+    user: string,
+    appPassword: string,
+    private readonly from: string,
+    private readonly replyTo?: string,
+  ) {
+    this.transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      pool: true,
+      maxConnections: 1,
+      auth: { user, pass: appPassword },
+    });
+  }
+
+  async sendBatch(emails: OutgoingEmail[]): Promise<string[]> {
+    const ids: string[] = [];
+    for (const email of emails) {
+      try {
+        const info = await this.transporter.sendMail({
+          from: this.from,
+          replyTo: this.replyTo,
+          to: email.to,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          headers: email.headers,
+        });
+        ids.push(info.messageId);
+      } catch (error) {
+        const code = (error as { responseCode?: number }).responseCode;
+        const message = `Gmail: ${(error as Error).message}`;
+        // 553/501: adres geçersiz. Diğerleri (kota 550 5.4.5, 421, ağ) geçicidir.
+        if (code === 553 || code === 501) throw new PermanentSendError(message, { cause: error });
+        throw new Error(message, { cause: error });
+      }
+    }
+    return ids;
+  }
+}
+
+export function createMailer(transport: EmailTransport | null): Mailer | null {
+  if (!transport) return null;
+  return transport.kind === "gmail"
+    ? new GmailMailer(transport.user, transport.appPassword, transport.from, transport.replyTo)
+    : new ResendMailer(transport.apiKey, transport.from, transport.replyTo);
 }
 
 /** Yerel geliştirme: e-posta gönderilmez, yalnızca konsola özet yazılır. */

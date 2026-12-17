@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 import { createDatabase } from "@bulten/database";
 import { createAiProvider } from "./ai/provider";
-import { LogMailer, ResendMailer } from "./email/mailer";
+import { emailTransport } from "@bulten/config/email";
+import { createMailer, LogMailer } from "./email/mailer";
 import { env } from "./env";
 import { startIngestJobs } from "./jobs/ingest";
 import { startIssueIntroWorker } from "./jobs/issue-intro";
@@ -59,17 +60,17 @@ if (ai) {
 }
 closers.push(() => summarizeQueue.close());
 
-if (env.NODE_ENV === "production" && !(env.RESEND_API_KEY && env.EMAIL_FROM)) {
+const transport = emailTransport(env);
+if (env.NODE_ENV === "production" && !transport) {
   // Üretimde bültenin "gönderildi" sayılıp aslında gitmemesini engelle.
-  throw new Error("Üretimde RESEND_API_KEY ve EMAIL_FROM tanımlı olmalı.");
+  throw new Error(
+    "Üretimde GMAIL_USER/GMAIL_APP_PASSWORD ya da RESEND_API_KEY/EMAIL_FROM tanımlı olmalı.",
+  );
 }
-const mailer =
-  env.RESEND_API_KEY && env.EMAIL_FROM
-    ? new ResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, env.EMAIL_REPLY_TO)
-    : new LogMailer();
+const mailer = createMailer(transport) ?? new LogMailer();
 closers.push((await startSendIssueJobs({ db, connection, mailer, siteUrl: env.SITE_URL })).close);
 if (mailer instanceof LogMailer) {
-  console.warn("[worker] RESEND_API_KEY/EMAIL_FROM yok: bültenler gönderilmez, konsola yazılır.");
+  console.warn("[worker] e-posta servisi ayarlı değil: bültenler gönderilmez, konsola yazılır.");
 }
 
 console.log("[worker] çalışıyor: veritabanı ve Redis bağlantıları hazır.");

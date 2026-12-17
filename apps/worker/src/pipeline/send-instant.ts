@@ -146,8 +146,9 @@ export async function sendInstantAlerts(
     if (matched.length > 0) pending.push({ subscriber, matched });
   }
 
-  for (let i = 0; i < pending.length; i += BATCH_SIZE) {
-    const group = pending.slice(i, i + BATCH_SIZE);
+  const batchSize = mailer.maxBatchSize ?? BATCH_SIZE;
+  for (let i = 0; i < pending.length; i += batchSize) {
+    const group = pending.slice(i, i + batchSize);
     const emails: OutgoingEmail[] = await Promise.all(
       group.map(async ({ subscriber, matched }) => {
         const token = { token: subscriber.unsubscribeToken };
@@ -218,7 +219,7 @@ export async function sendInstantAlerts(
     } else {
       report.failed += group.length;
     }
-    if (options.batchDelayMs && i + BATCH_SIZE < pending.length) {
+    if (options.batchDelayMs && i + batchSize < pending.length) {
       await new Promise((r) => setTimeout(r, options.batchDelayMs));
     }
   }
