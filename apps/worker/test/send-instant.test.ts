@@ -133,10 +133,15 @@ describe.skipIf(!url)("anlık haber e-postaları", () => {
     expect(openMails[0]!.html).toContain(`${word}Gemini`);
     expect(openMails[0]!.html).not.toContain(`${word}Claude`);
 
-    const allMails = mailer.to(everything.email);
-    expect(allMails).toHaveLength(1);
-    expect(allMails[0]!.html).toContain(`${word}Gemini`);
-    expect(allMails[0]!.html).toContain(`${word}Claude`);
+    // Filtresiz abone her ikisini de alır. E-postada en çok 10 haber olduğu ve diğer
+    // testlerin haberleri de aynı anda yayında olabildiği için kayıtlardan bakılır.
+    expect(mailer.to(everything.email)).toHaveLength(1);
+    const everythingRows = await conn.db.query.instantDeliveries.findMany({
+      where: eq(schema.instantDeliveries.subscriberId, everything.id),
+    });
+    expect(everythingRows.map((r) => r.storyId)).toEqual(
+      expect.arrayContaining([claude.id, gemini.id]),
+    );
 
     expect(mailer.to(weekly.email)).toHaveLength(0);
     expect(mailer.to(pending.email)).toHaveLength(0);
@@ -148,7 +153,6 @@ describe.skipIf(!url)("anlık haber e-postaları", () => {
     });
     expect(rows.map((r) => r.storyId)).toEqual([claude.id]);
     expect(rows[0]!.status).toBe("sent");
-    expect(gemini.id).toBeTruthy();
 
     // İkinci çalışmada aynı haberler tekrar gitmez; yeni haber gider.
     const second = new FakeMailer();
