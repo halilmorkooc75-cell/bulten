@@ -10,14 +10,17 @@ const y = (i: number, j: number) => 225 + (j - (sizes[i]! - 1) / 2) * 37;
 const layers = sizes.map((n, i) => Array.from({ length: n }, (_, j) => ({ x: x(i), y: y(i, j) })));
 
 export function NetworkIntro() {
-  const path = usePathname();
-  const [visible, setVisible] = useState(path === "/");
+  return usePathname() === "/" ? <HomeIntro /> : null;
+}
+
+function HomeIntro() {
+  const [visible, setVisible] = useState(true);
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => setVisible(false), 4800);
     return () => clearTimeout(timer);
   }, [visible]);
-  if (!visible || path !== "/") return null;
+  if (!visible) return null;
   return (
     <div
       className={styles.overlay}

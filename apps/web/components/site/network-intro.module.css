@@ -63,8 +63,21 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .overlay {
+  .network circle:has(animateMotion) {
     display: none;
-    animation: none;
+  }
+  .network g circle {
+    r: 7px;
+  }
+  .brand {
+    animation: dissolve 0.55s 3.55s both;
+  }
+}
+@keyframes dissolve {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
