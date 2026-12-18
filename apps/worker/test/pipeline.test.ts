@@ -346,4 +346,54 @@ describe.skipIf(!url)("ingest and summarize pipeline", () => {
     expect(story?.publishedAt?.getTime()).toBe(later.getTime());
     expect(story?.llmImportance).toBe(4);
   });
+
+  it("records a model release from the summary and upgrades an announcement", async () => {
+    const model = `Orion ${run}`;
+    class ReleaseSummarizer extends FakeSummarizer {
+      constructor(
+        private readonly release: { status: "released" | "announced"; date: string | null },
+      ) {
+        super();
+      }
+      override async summarize(input: SummaryInput) {
+        const result = await super.summarize(input);
+        return {
+          ...result,
+          output: {
+            ...result.output,
+            modelRelease: {
+              company: "openai",
+              model,
+              status: this.release.status,
+              date: this.release.date,
+              expected: this.release.date ? null : "2027 başı",
+            },
+          },
+        };
+      }
+    }
+    const summarizeNew = async (summarizer: Summarizer) => {
+      const { newStoryIds } = await ingestItems(
+        conn.db,
+        blog,
+        [{ url: `https://example.com/${uniq()}`, title: `${uniq()} Orion` }],
+        now,
+      );
+      await summarizeStory(conn.db, summarizer, newStoryIds[0]!, { dailyBudgetUsd: 1000, now });
+    };
+    const read = () =>
+      conn.db.query.modelReleases.findMany({ where: eq(schema.modelReleases.model, model) });
+
+    await summarizeNew(new ReleaseSummarizer({ status: "announced", date: null }));
+    expect(await read()).toMatchObject([
+      { status: "announced", releaseDate: null, expected: "2027 başı" },
+    ]);
+
+    await summarizeNew(new ReleaseSummarizer({ status: "released", date: "2027-01-10" }));
+    expect(await read()).toMatchObject([{ status: "released", releaseDate: "2027-01-10" }]);
+
+    // Çıkmış bir kayıt sonraki haberlerle değişmez.
+    await summarizeNew(new ReleaseSummarizer({ status: "released", date: "2027-02-01" }));
+    expect(await read()).toMatchObject([{ status: "released", releaseDate: "2027-01-10" }]);
+  });
 });

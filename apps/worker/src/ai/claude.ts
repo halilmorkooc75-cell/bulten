@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { cleanModelRelease } from "./model-release";
 import { buildUserPrompt, SYSTEM_PROMPT } from "./prompt";
 import {
   CATEGORY_SLUGS,
@@ -17,6 +18,15 @@ const SummarySchema = z.object({
   aiBrief: z.string(),
   aiOpinion: z.string(),
   marketMoving: z.boolean(),
+  modelRelease: z
+    .object({
+      company: z.string(),
+      model: z.string(),
+      status: z.enum(["released", "announced"]),
+      date: z.string().nullable(),
+      expected: z.string().nullable(),
+    })
+    .nullable(),
   categories: z.array(z.enum(CATEGORY_SLUGS)),
   importance: z.number().int(),
 });
@@ -57,6 +67,7 @@ export class ClaudeSummarizer implements Summarizer {
         aiBrief: parsed.aiBrief.trim() || null,
         aiOpinion: parsed.aiOpinion.trim() || null,
         marketMoving: parsed.marketMoving,
+        modelRelease: cleanModelRelease(parsed.modelRelease),
         categories: parsed.categories.length ? [...new Set(parsed.categories)] : ["diger"],
         importance: Math.min(Math.max(parsed.importance, 1), 5),
       },

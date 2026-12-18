@@ -39,6 +39,7 @@ const card = {
   aiBrief: " Yeni ve daha ucuz bir model çıktı. ",
   aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
   marketMoving: true,
+  modelRelease: { company: "openai", model: " GPT-7 ", status: "released", date: "2027-01-10" },
   categories: ["llm", "llm", "uydurma"],
   importance: 9,
 };
@@ -60,6 +61,13 @@ describe("GeminiSummarizer", () => {
       aiBrief: "Yeni ve daha ucuz bir model çıktı.",
       aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
       marketMoving: true,
+      modelRelease: {
+        company: "openai",
+        model: "GPT-7",
+        status: "released",
+        date: "2027-01-10",
+        expected: null,
+      },
       categories: ["llm"],
       importance: 5,
     });
