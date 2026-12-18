@@ -49,3 +49,13 @@ it("İngilizce seçimde ek metin veya ikinci çeviri olmadan kadın sesini kulla
     }),
   );
 });
+
+it("İngilizce bölüm komutu çevrilmiş metni İngilizce okur", async () => {
+  const synth = setup("en");
+  toggleSpeech("section", ["Ne oldu? Haberler"]);
+  await vi.waitFor(() =>
+    expect(synth.speak).toHaveBeenCalledWith(
+      expect.objectContaining({ lang: "en-US", text: "News" }),
+    ),
+  );
+});

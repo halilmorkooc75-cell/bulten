@@ -105,11 +105,19 @@ export function speakSections(owner: string, sections: string[], displayed = fal
   if (document.documentElement.lang === "en" && !displayed) {
     stopSpeech();
     const id = runId;
-    void Promise.all(sections.map(english))
+    set({ owner, status: "idle" });
+    void Promise.all(
+      sections.map((section) => english(section.replace(/^(Ne oldu\?|Neden önemli\?)\s+/, ""))),
+    )
       .then((parts) => {
         if (id === runId) play(owner, speechChunks(parts));
       })
-      .catch(() => window.dispatchEvent(new Event("translation-error")));
+      .catch(() => {
+        if (id === runId) {
+          set({ owner: null, status: "idle" });
+          window.dispatchEvent(new Event("translation-error"));
+        }
+      });
     return;
   }
   play(owner, speechChunks(sections));

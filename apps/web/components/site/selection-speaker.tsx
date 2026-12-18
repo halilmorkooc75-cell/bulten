@@ -44,7 +44,7 @@ function selectionSpot(): Spot | null {
  * kısmı okur. Okurken altta küçük bir oynatıcı (duraklat, durdur, hız) kalır.
  */
 export function SelectionSpeaker() {
-  const { supported, state } = useSpeech();
+  const { supported, state, en } = useSpeech();
   const [spot, setSpot] = useState<Spot | null>(null);
 
   useEffect(() => {
@@ -75,6 +75,7 @@ export function SelectionSpeaker() {
         <button
           type="button"
           // Basınca seçim kaybolmasın.
+          translate="no"
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -85,7 +86,8 @@ export function SelectionSpeaker() {
           style={{ top: spot.top, left: spot.left }}
           className="fixed z-50 -translate-x-1/2 rounded-full bg-blue-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-lg hover:bg-blue-500"
         >
-          <span aria-hidden="true">🔊 </span>Seçileni dinle
+          <span aria-hidden="true">🔊 </span>
+          {en ? "Listen to selection" : "Seçileni dinle"}
         </button>
       )}
       {reading && (

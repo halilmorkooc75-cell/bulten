@@ -14,10 +14,19 @@ import {
 
 const noop = () => () => {};
 
+function subscribeLanguage(fn: () => void) {
+  window.addEventListener("languagechange-bulten", fn);
+  return () => window.removeEventListener("languagechange-bulten", fn);
+}
 export function useSpeech() {
   const supported = useSyncExternalStore(noop, speechSupported, () => false);
   const state = useSyncExternalStore(subscribeSpeech, getSpeechState, getServerSpeechState);
-  return { supported, state };
+  const en = useSyncExternalStore(
+    subscribeLanguage,
+    () => document.documentElement.lang === "en",
+    () => false,
+  );
+  return { supported, state, en };
 }
 
 export function StopButton() {
@@ -52,12 +61,26 @@ export function RateButton({ rate }: { rate: number }) {
  */
 export function SpeakSection({ text, label }: { text: string; label: string }) {
   const owner = useId();
-  const { supported, state } = useSpeech();
-  if (!supported) return null;
+  const { supported, state, en } = useSpeech();
+  if (!supported)
+    return en ? (
+      <span translate="no" className="text-xs normal-case">
+        Audio unavailable in this browser
+      </span>
+    ) : null;
+  const names: Record<string, string> = {
+    Başlık: "headline",
+    "Ne oldu?": "What happened?",
+    "Neden önemli?": "Why it matters",
+    "Yapay zekâ görüşü": "AI perspective",
+  };
+  const loading = state.owner === owner && state.status === "idle";
   const status = state.owner === owner ? state.status : "idle";
   return (
     <button
       type="button"
+      translate="no"
+      disabled={loading}
       onClick={(e) => {
         // Kapalı "Yapay zekâ görüşü" kutusunun açılıp kapanmasını tetiklemesin.
         e.preventDefault();
@@ -65,18 +88,37 @@ export function SpeakSection({ text, label }: { text: string; label: string }) {
         toggleSpeech(owner, [text]);
       }}
       aria-label={
-        status === "playing"
-          ? `${label} okunuyor, duraklat`
-          : status === "paused"
-            ? `${label}: devam et`
-            : `Yalnız "${label}" bölümünü dinle`
+        en
+          ? loading
+            ? "Preparing audio"
+            : status === "playing"
+              ? "Pause"
+              : status === "paused"
+                ? "Resume"
+                : "Listen to " + (names[label] ?? "section")
+          : status === "playing"
+            ? `${label} okunuyor, duraklat`
+            : status === "paused"
+              ? `${label}: devam et`
+              : `Yalnız "${label}" bölümünü dinle`
       }
-      title={status === "idle" ? `"${label}" bölümünü dinle` : undefined}
+      title={en ? "Listen in English" : status === "idle" ? `"${label}" bölümünü dinle` : undefined}
       className={`inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 align-middle text-xs normal-case tracking-normal hover:bg-gray-200 ${
         status === "idle" ? "text-gray-500" : "bg-blue-50 text-blue-700"
       }`}
     >
       <span aria-hidden="true">{status === "playing" ? "❚❚" : "🔊"}</span>
+      {en && (
+        <span className="ml-1 font-semibold">
+          {loading
+            ? "Preparing…"
+            : status === "playing"
+              ? "Pause"
+              : status === "paused"
+                ? "Resume"
+                : "Listen"}
+        </span>
+      )}
     </button>
   );
 }
