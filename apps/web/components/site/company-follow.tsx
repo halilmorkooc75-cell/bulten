@@ -69,7 +69,7 @@ export function CompanyFollow({
               <input type="checkbox" name="consent" required className="mt-0.5" />
               <span>
                 {company.name} haberlerini e-postayla almak istiyorum.{" "}
-                <Link href="/gizlilik" className="underline">
+                <Link href="/kvkk" className="underline">
                   Aydınlatma metnini
                 </Link>{" "}
                 okudum.
