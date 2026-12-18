@@ -55,6 +55,37 @@ describe("SEC rapor tabloları", () => {
     ]);
   });
 
+  it("dipnot sütunlu tablolarda (IBM) rakamları kaydırmaz", () => {
+    const ibm = `<table class="report">
+<tr><th class="tl" colspan="2" rowspan="2"><div><strong>CONSOLIDATED INCOME STATEMENT - USD ($)<br> $ in Millions</strong></div></th>
+<th class="th" colspan="3">12 Months Ended</th></tr>
+<tr><th class="th"><div>Dec. 31, 2025</div></th><th class="th"><div>Dec. 31, 2024</div></th><th class="th"><div>Dec. 31, 2023</div></th></tr>
+<tr class="ro"><td class="pl">Revenue</td><td class="th"><sup></sup></td><td class="nump">$ 67,535</td><td class="nump">$ 62,753</td><td class="nump">$ 61,860</td></tr>
+</table>`;
+    const statement = parseStatement(ibm)!;
+    expect(statement.columns).toHaveLength(3);
+    expect(statement.rows[0]!.values).toEqual(["$ 67,535", "$ 62,753", "$ 61,860"]);
+  });
+
+  it("başlıkta dipnot sütununu kapsayan tarihleri ayıklar (IBM 2023)", () => {
+    const html = `<table class="report">
+<tr><th class="tl" colspan="1" rowspan="2"><div><strong>CONSOLIDATED INCOME STATEMENT - USD ($)<br> $ in Millions</strong></div></th>
+<th class="th" colspan="3">3 Months Ended</th><th class="th" colspan="3">9 Months Ended</th></tr>
+<tr><th class="th"><div>Sep. 30, 2023</div></th><th class="th" colspan="2"><div>Sep. 30, 2022</div></th>
+<th class="th"><div>Sep. 30, 2023</div></th><th class="th" colspan="2"><div>Sep. 30, 2022</div></th></tr>
+<tr class="re"><td class="pl">Revenue</td><td class="nump">$ 14,752</td><td class="nump">$ 14,107</td><td class="fn"></td>
+<td class="nump">$ 44,479</td><td class="nump">$ 43,840</td><td class="fn"></td></tr>
+</table>`;
+    const statement = parseStatement(html)!;
+    expect(statement.columns).toEqual([
+      "3 Months Ended · Sep. 30, 2023",
+      "3 Months Ended · Sep. 30, 2022",
+      "9 Months Ended · Sep. 30, 2023",
+      "9 Months Ended · Sep. 30, 2022",
+    ]);
+    expect(statement.rows[0]!.values).toEqual(["$ 14,752", "$ 14,107", "$ 44,479", "$ 43,840"]);
+  });
+
   it("son 20 asıl raporu ve o dönemlerin düzeltmelerini listeler", async () => {
     const forms: string[] = [];
     const dates: string[] = [];

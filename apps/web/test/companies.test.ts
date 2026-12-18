@@ -3,14 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DatabaseConnection } from "@bulten/database";
 import { createManualStory } from "@/lib/admin/stories";
 import {
+  alignsWithCalendar,
   calendarQuarterOf,
+  fiscalPeriodNote,
   fiscalYearEndMonth,
   fiscalYearLabel,
   formatMoney,
   getCompanyFinancials,
-  isCalendarYear,
   nominalPeriodEnd,
-  periodMonthLabel,
+  periodMonthsLabel,
   reportLabel,
 } from "@/lib/site/companies";
 import { listFeed, listStoriesMentioning } from "@/lib/site/stories";
@@ -30,39 +31,62 @@ describe("şirket sayfası yardımcıları", () => {
     expect(fiscalYearLabel({ fiscalYear: 2026, periodEnd: "2026-01-25" })).toMatch(/^2026 \(Oca/);
   });
 
-  it("52/53 haftalık yıllarda ay başına taşan çeyreği önceki aya yazar", () => {
-    // NVIDIA 2023 mali yılı 1. çeyrek 1 Mayıs 2022'de bitti: Nisan çeyreği.
+  it("52/53 haftalık yıllarda ay başına taşan dönemi önceki aya yazar", () => {
     expect(nominalPeriodEnd("2022-05-01")).toBe("2022-04-30");
-    expect(periodMonthLabel("2022-05-01")).toMatch(/^Nis/);
-    // Broadcom 2024 mali yılı 3 Kasım 2024'te bitti: Ekim.
-    expect(periodMonthLabel("2024-11-03")).toMatch(/^Eki 2024/);
-    // Intel/AMD 1 Nisan 2023: Mart çeyreği, takvim yılı sayılır.
-    expect(periodMonthLabel("2023-04-01")).toMatch(/^Mar 2023/);
-    expect(isCalendarYear({ fiscalYear: 2023, fiscalQuarter: 1, periodEnd: "2023-04-01" })).toBe(
-      true,
-    );
-    expect(
-      reportLabel({ fiscalYear: 2023, fiscalQuarter: 1, periodEnd: "2023-04-01", form: "10-Q" }),
-    ).toBe("2023 1. çeyrek");
-    // Ay sonunda biten dönemler değişmez.
     expect(nominalPeriodEnd("2026-03-31")).toBe("2026-03-31");
     expect(nominalPeriodEnd("2026-01-25")).toBe("2026-01-25");
     expect(fiscalYearLabel({ fiscalYear: 2024, periodEnd: "2024-11-03" })).toMatch(/^2024 \(Eki/);
   });
 
-  it("raporları takvim yılı ve takvim çeyreğine yerleştirir", () => {
-    // Microsoft mali yılı Haziran'da biter: Eylül 2025 = 2025'in 3. takvim çeyreği.
+  it("raporu dönemiyle en çok örtüşen takvim çeyreğine yerleştirir", () => {
+    // Microsoft: çeyrekler takvimle aynı.
     expect(calendarQuarterOf("2025-09-30")).toEqual({ year: 2025, quarter: 3 });
     expect(calendarQuarterOf("2026-06-30")).toEqual({ year: 2026, quarter: 2 });
-    // NVIDIA 1 Mayıs 2022 = Nisan → 2. çeyrek; 25 Ocak 2026 → 1. çeyrek.
-    expect(calendarQuarterOf("2022-05-01")).toEqual({ year: 2022, quarter: 2 });
-    expect(calendarQuarterOf("2026-01-25")).toEqual({ year: 2026, quarter: 1 });
-    // AMD 30 Aralık 2023 ve Intel 1 Nisan 2023.
+    // NVIDIA: Ağu–Eki 2026 → 3. çeyrek, Kas–Oca → önceki yılın 4. çeyreği, Şub–Nis 2022 → 1.
+    expect(calendarQuarterOf("2026-10-25")).toEqual({ year: 2026, quarter: 3 });
+    expect(calendarQuarterOf("2026-01-25")).toEqual({ year: 2025, quarter: 4 });
+    expect(calendarQuarterOf("2022-05-01")).toEqual({ year: 2022, quarter: 1 });
+    // Oracle: Mar–May → 2., Broadcom: Ağu–Eki (2 Kasım) → 3.
+    expect(calendarQuarterOf("2026-05-31")).toEqual({ year: 2026, quarter: 2 });
+    expect(calendarQuarterOf("2025-11-02")).toEqual({ year: 2025, quarter: 3 });
+    // AMD 30 Aralık 2023, Intel 1 Nisan 2023.
     expect(calendarQuarterOf("2023-12-30")).toEqual({ year: 2023, quarter: 4 });
     expect(calendarQuarterOf("2023-04-01")).toEqual({ year: 2023, quarter: 1 });
+  });
+
+  it("dönemin aylarını ve şirketin mali adını yazar", () => {
+    expect(periodMonthsLabel("2026-10-25")).toBe("Ağu–Eki 2026");
+    expect(periodMonthsLabel("2026-01-25")).toBe("Kas 2025–Oca 2026");
+    expect(periodMonthsLabel("2026-01-25", 12)).toBe("Şub 2025–Oca 2026");
+    expect(periodMonthsLabel("2025-12-31", 12)).toBe("2025");
+    expect(alignsWithCalendar("2023-04-01")).toBe(true);
+    expect(alignsWithCalendar("2026-10-25")).toBe(false);
     expect(fiscalYearEndMonth("2026-06-30")).toBe("Haziran");
     expect(fiscalYearEndMonth("2025-12-31")).toBeNull();
     expect(fiscalYearEndMonth("2024-01-01")).toBeNull();
+
+    const nvidiaQ3 = { fiscalYear: 2027, fiscalQuarter: 3, periodEnd: "2026-10-25", form: "10-Q" };
+    expect(reportLabel(nvidiaQ3)).toBe("2026 3. çeyrek (Ağu–Eki 2026)");
+    expect(fiscalPeriodNote(nvidiaQ3)).toBe("Şirketin 2027 mali yılı 3. çeyreği");
+    const nvidiaAnnual = {
+      fiscalYear: 2026,
+      fiscalQuarter: 4,
+      periodEnd: "2026-01-25",
+      form: "10-K",
+    };
+    expect(reportLabel(nvidiaAnnual)).toBe("2025 yıllık rapor (Şub 2025–Oca 2026)");
+    expect(reportLabel(nvidiaAnnual, { quarter4: true })).toBe(
+      "2025 4. çeyrek (Kas 2025–Oca 2026)",
+    );
+    expect(fiscalPeriodNote(nvidiaAnnual, { quarter4: true })).toBe(
+      "Şirketin 2026 mali yılı 4. çeyreği",
+    );
+    const intel = { fiscalYear: 2023, fiscalQuarter: 1, periodEnd: "2023-04-01", form: "10-Q" };
+    expect(reportLabel(intel)).toBe("2023 1. çeyrek (Oca–Mar 2023)");
+    expect(fiscalPeriodNote(intel)).toBeNull();
+    const amd = { fiscalYear: 2023, fiscalQuarter: 4, periodEnd: "2023-12-30", form: "10-K" };
+    expect(reportLabel(amd)).toBe("2023 yıllık rapor");
+    expect(fiscalPeriodNote(amd)).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import { XMLParser } from "fast-xml-parser";
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, gte, notInArray } from "drizzle-orm";
 import { COMPANIES, type Company } from "@bulten/config/companies";
 import {
   schema,
@@ -25,6 +25,13 @@ import { fiscalQuarterOf, USER_AGENT } from "./sec";
 /** Son 5 yıl: yılda 4 rapor (3 × 10-Q + 10-K). */
 export const REPORTS_PER_COMPANY = 20;
 export const MAX_FILINGS_PER_RUN = 60;
+/**
+ * Tablo okuyucusu düzeltildiğinde artırılır: bu tarihten önce çekilmiş
+ * raporlar yeniden çekilip yerinde güncellenir (eskisi o ana dek görünür).
+ * 2026-12-18: bazı şirketlerin (IBM, Intel, Oracle, Salesforce…) tablolarında
+ * rakamlar bir sütun kayıyordu; dipnot sütunu değer sanılıyordu.
+ */
+export const STATEMENTS_PARSED_SINCE = new Date("2026-12-18T16:30:00Z");
 const FORMS = new Set(["10-Q", "10-K", "10-Q/A", "10-K/A"]);
 
 export interface Filing {
@@ -161,13 +168,41 @@ export function parseStatement(html: string): FinancialStatement | null {
       });
     grid.push(cells);
   });
-  const columnCount = Math.max(0, ...grid.map((r) => r.length));
-  const columns = Array.from({ length: columnCount }, (_, i) =>
+  const rawCount = Math.max(0, ...grid.map((r) => r.length));
+  const rawColumns = Array.from({ length: rawCount }, (_, i) =>
     grid
       .map((r) => r[i] ?? "")
       .filter(Boolean)
       .join(" · "),
   );
+  // Dipnot sütunları (td.fn / td.th) başlıkta bir tarihin colspan'ine dahil
+  // olabilir ("Sep. 30, 2022" colspan=2); değer satırındaki yerlerine bakılıp
+  // başlıktan da çıkarılır, yoksa sütun adları rakamlarla eşleşmez.
+  const dataRows = table
+    .find("tr")
+    .toArray()
+    .filter((tr) => $(tr).find("td.pl").length > 0)
+    .map((tr) => $(tr).find("td").not(".pl").toArray());
+  const footnoteAt = new Set(
+    dataRows
+      .filter((cells) => cells.length === rawCount)
+      .flatMap((cells) => cells.flatMap((td, i) => ($(td).is(".fn, .th") ? [i] : []))),
+  );
+  let columns = rawColumns.filter((_, i) => !footnoteAt.has(i));
+  // Dipnot hücresi hiçbir satırda yoksa (satırlar başlıktan kısa), colspan'den
+  // gelen yan yana aynı adlı sütunlar birleştirilir.
+  const valueCount = Math.max(
+    0,
+    ...dataRows.map((cells) => cells.filter((td) => !$(td).is(".fn, .th")).length),
+  );
+  if (columns.length > valueCount) {
+    // Başlıktaki dipnot işareti sütunları: "3 Months Ended · [1]".
+    columns = columns.filter((c) => !/(^| · )\[\d+\]$/.test(c));
+  }
+  for (let i = columns.length - 1; i > 0 && columns.length > valueCount; i--) {
+    if (columns[i] === columns[i - 1]) columns = columns.filter((_, k) => k !== i);
+  }
+  const columnCount = columns.length;
 
   const body: StatementRow[] = [];
   table.find("tr").each((_, tr) => {
@@ -176,10 +211,13 @@ export function parseStatement(html: string): FinancialStatement | null {
     if (labelCell.length === 0) return;
     const label = clean(labelCell.text());
     if (!label || /\[(Abstract|Line Items|Table|Axis|Domain|Member)\]$/.test(label)) return;
+    // Başlık hücresi iki sütun kaplıyorsa her satırda boş bir dipnot hücresi
+    // (td.th) olur; değer değildir, alınırsa rakamlar bir sütun kayar.
     const values = row
       .find("td")
       .not(".pl")
       .not(".fn")
+      .not(".th")
       .toArray()
       .map((td) => clean($(td).text()).replace(/\s*\[\d+\]$/, ""))
       .slice(0, columnCount || undefined);
@@ -253,7 +291,12 @@ export async function refreshCompanyReports(
           await db
             .select({ accession: companyReports.accession })
             .from(companyReports)
-            .where(eq(companyReports.companySlug, company.slug))
+            .where(
+              and(
+                eq(companyReports.companySlug, company.slug),
+                gte(companyReports.fetchedAt, STATEMENTS_PARSED_SINCE),
+              ),
+            )
         ).map((r) => r.accession),
       );
       const yearEnds = filings
@@ -285,7 +328,15 @@ export async function refreshCompanyReports(
             statements,
             fetchedAt: now,
           })
-          .onConflictDoNothing();
+          .onConflictDoUpdate({
+            target: companyReports.accession,
+            set: {
+              statements,
+              fiscalYear,
+              fiscalQuarter: filing.form.startsWith("10-K") ? 4 : fiscalQuarter,
+              fetchedAt: now,
+            },
+          });
         report.fetched++;
         touched = true;
       }
