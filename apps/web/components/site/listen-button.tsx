@@ -59,7 +59,15 @@ export function RateButton({ rate }: { rate: number }) {
  * Bölüm başlığının yanındaki küçük 🔊: yalnız o bölümü (ör. "Neden önemli?")
  * okur. Okurken ❚❚ olur; tekrar basınca duraklar/sürer.
  */
-export function SpeakSection({ text, label }: { text: string; label: string }) {
+export function SpeakSection({
+  text,
+  label,
+  englishText,
+}: {
+  text: string;
+  label: string;
+  englishText?: string;
+}) {
   const owner = useId();
   const { supported, state, en } = useSpeech();
   if (!supported)
@@ -85,7 +93,8 @@ export function SpeakSection({ text, label }: { text: string; label: string }) {
         // Kapalı "Yapay zekâ görüşü" kutusunun açılıp kapanmasını tetiklemesin.
         e.preventDefault();
         e.stopPropagation();
-        toggleSpeech(owner, [text]);
+        if (en && englishText) toggleSpeech(owner, [englishText], true);
+        else toggleSpeech(owner, [text]);
       }}
       aria-label={
         en

@@ -80,3 +80,8 @@
   max-width: 48rem;
   margin-inline: auto;
 }
+
+html:not([lang="en"]) .copy-en,
+html[lang="en"] .copy-tr {
+  display: none;
+}

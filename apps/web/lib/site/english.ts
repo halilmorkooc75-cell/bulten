@@ -1,4 +1,15 @@
 const labels: Record<string, string> = {
+  "Haberleri e-postayla almak için ücretsiz hesap açın, sonra konularınızı seçin.":
+    "Create a free account to get news by email, then choose your topics.",
+  "Görsel/Video AI": "Image/Video AI",
+  "Açık Kaynak": "Open source",
+  Araçlar: "Tools",
+  Diğer: "Other",
+  "· göster": "· show",
+  "Yapay zekâ ile kısaca:": "AI summary:",
+  "Yapay zekâ yorumu:": "AI commentary:",
+  "Bu bölüm yapay zekâ tarafından otomatik yazılmıştır. Haber değil yorumdur; hata içerebilir ve yatırım tavsiyesi değildir.":
+    "This AI-generated commentary may contain errors and is not investment advice.",
   Bölüm: "Section",
   "Bölüm okunuyor": "Reading section",
   "Okuma hızı": "Playback speed",
@@ -121,6 +132,7 @@ export function english(raw: string): Promise<string> {
   if (task) return task;
   const result = queue
     .then(async () => {
+      if (typeof document !== "undefined" && document.documentElement.lang !== "en") return raw;
       const parts: string[] = [];
       let part = "";
       for (const word of key.split(" ")) {

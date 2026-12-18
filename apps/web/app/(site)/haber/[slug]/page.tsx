@@ -9,6 +9,7 @@ import { formatDateTime, hostname } from "@/components/site/format";
 import { SpeakSection } from "@/components/site/listen-button";
 import { ReportStory } from "@/components/site/report-story";
 import {
+  Parallel,
   AiInsight,
   CategoryPills,
   MarketMovingBadge,
@@ -49,6 +50,7 @@ export default async function StoryPage({ params }: Params) {
   const story = await getPublicStory(getDb(), (await params).slug);
   const summary = story?.summaries[0];
   if (!story || !summary) notFound();
+  const en = story.summaries.find((row) => row.lang === "en" && row.updatedAt >= summary.updatedAt);
   const speech = speechParts(summary);
 
   const jsonLd = {
@@ -84,24 +86,39 @@ export default async function StoryPage({ params }: Params) {
         )}
         {summary.marketMoving && <MarketMovingBadge />}
         <h1 className={`text-3xl font-bold leading-tight tracking-tight ${titleColor(summary)}`}>
-          {summary.title} <SpeakSection text={speech.title} label="Başlık" />
+          <Parallel tr={summary.title} en={en?.title} />{" "}
+          <SpeakSection text={speech.title} englishText={en?.title} label="Başlık" />
         </h1>
         <CategoryPills story={story} />
         <SourceLine story={story} size="base" />
       </header>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-          Ne oldu? <SpeakSection text={speech.whatHappened} label="Ne oldu?" />
+          Ne oldu?{" "}
+          <SpeakSection
+            text={speech.whatHappened}
+            englishText={en?.whatHappened}
+            label="Ne oldu?"
+          />
         </h2>
-        <p className="text-lg text-gray-900">{summary.whatHappened}</p>
+        <p className="text-lg text-gray-900">
+          <Parallel tr={summary.whatHappened} en={en?.whatHappened} />
+        </p>
       </section>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-          Neden önemli? <SpeakSection text={speech.whyItMatters} label="Neden önemli?" />
+          Neden önemli?{" "}
+          <SpeakSection
+            text={speech.whyItMatters}
+            englishText={en?.whyItMatters}
+            label="Neden önemli?"
+          />
         </h2>
-        <p className="text-lg text-gray-900">{summary.whyItMatters}</p>
+        <p className="text-lg text-gray-900">
+          <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} />
+        </p>
       </section>
-      <AiInsight summary={summary} open />
+      <AiInsight summary={summary} en={en} open />
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
           {story.rawItems.length > 1 ? "Kaynaklar" : "Kaynak"}

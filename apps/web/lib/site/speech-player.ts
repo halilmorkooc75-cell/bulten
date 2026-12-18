@@ -156,7 +156,7 @@ export function speakSections(owner: string, sections: string[], displayed = fal
 }
 
 /** Aynı düğmeye basılınca: okuyorsa duraklat, duraklatılmışsa sürdür, yoksa başlat. */
-export function toggleSpeech(owner: string, sections: string[]) {
+export function toggleSpeech(owner: string, sections: string[], displayed = false) {
   if (state.owner === owner && state.status === "playing") {
     window.speechSynthesis.pause();
     set({ status: "paused" });
@@ -164,7 +164,7 @@ export function toggleSpeech(owner: string, sections: string[]) {
     window.speechSynthesis.resume();
     set({ status: "playing" });
   } else {
-    speakSections(owner, sections);
+    speakSections(owner, sections, displayed);
   }
 }
 

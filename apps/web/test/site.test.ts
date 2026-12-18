@@ -1,3 +1,4 @@
+import { schema } from "@bulten/database";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DatabaseConnection } from "@bulten/database";
@@ -58,6 +59,22 @@ describe.skipIf(!databaseUrl)("web sitesi sorguları", () => {
     expect(await searchStories(conn.db, "   ")).toEqual([]);
   });
 
+  it("İki dilde arama sonucu tekrarlanmaz, Türkçe ilk sıradadır", async () => {
+    const story = (await searchStories(conn.db, word))[0]!;
+    await conn.db
+      .insert(schema.storySummaries)
+      .values({
+        storyId: story.id,
+        lang: "en",
+        title: word + " spacecraft",
+        whatHappened: "English",
+        whyItMatters: "Science",
+      });
+    const matches = await searchStories(conn.db, word + " spacecraft");
+    expect(matches.map((m) => m.id)).toEqual([story.id]);
+    expect(matches[0]?.summaries.map((s) => s.lang)).toEqual(["tr", "en"]);
+    expect(await searchStories(conn.db, word)).toHaveLength(2);
+  });
   it("aramada Türkçe harf farkı önemsizdir (i/ı/İ, ç/c…)", async () => {
     // Metinde "aracı" ve "Geliştiriciler" yazıyor; ı/i ve büyük İ farkı sonucu değiştirmez.
     expect((await searchStories(conn.db, `${word} ARACI`)).length).toBe(2);

@@ -44,7 +44,10 @@ function mentions(aliases: string[]): SQL {
 }
 
 const cardRelations = {
-  summaries: { where: eq(storySummaries.lang, "tr") },
+  summaries: {
+    where: inArray(storySummaries.lang, ["tr", "en"]),
+    orderBy: desc(storySummaries.lang),
+  },
   storyTags: { with: { tag: true } },
   // Kartta "Kaynak: ..." satırı için ana linkin hangi kaynaktan geldiği.
   rawItems: {
@@ -150,14 +153,23 @@ export async function searchStories(
     .where(
       and(
         isPublic,
-        eq(storySummaries.lang, "tr"),
+        or(
+          eq(storySummaries.lang, "tr"),
+          and(
+            eq(storySummaries.lang, "en"),
+            exists(
+              sql`(select 1 from story_summaries original where original.story_id = ${stories.id} and original.lang='tr' and original.updated_at <= ${storySummaries.updatedAt})`,
+            ),
+          ),
+        ),
         or(...matchers),
         options.aliases?.length ? mentions(options.aliases) : undefined,
       ),
     )
+    .groupBy(stories.id, stories.publishedAt)
     .orderBy(
       desc(
-        sql`greatest(ts_rank(${storySummaries.searchVector}, ${tsQuery}), ts_rank(${storySummaries.searchVector}, ${tsFolded}))`,
+        sql`max(greatest(ts_rank(${storySummaries.searchVector}, ${tsQuery}), ts_rank(${storySummaries.searchVector}, ${tsFolded})))`,
       ),
       desc(stories.publishedAt),
     )

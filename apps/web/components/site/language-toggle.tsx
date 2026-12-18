@@ -33,6 +33,7 @@ export function LanguageToggle() {
   const [message, setMessage] = useState("");
   useEffect(() => {
     let active = true;
+    const changed = new Set<Text | Attr>();
     let count = 0;
     let error = false;
     const problem = () => {
@@ -52,9 +53,14 @@ export function LanguageToggle() {
       count++;
       english(raw)
         .then((value) => {
-          if (active && node.nodeValue === raw) {
+          if (
+            active &&
+            node.nodeValue === raw &&
+            (node instanceof Attr ? node.ownerElement : node)?.isConnected
+          ) {
             const output = raw.replace(raw.trim(), () => value);
             if (output !== raw) {
+              changed.add(node);
               originals.set(node, { source: raw, output });
               node.nodeValue = output;
             }
@@ -69,8 +75,14 @@ export function LanguageToggle() {
     }
     const observer = new MutationObserver((records) => {
       for (const record of records) {
-        if (record.type === "childList") record.addedNodes.forEach((n) => visit(n, update));
-        else if (record.type === "attributes" && record.target instanceof Element) {
+        if (record.type === "childList") {
+          record.addedNodes.forEach((n) => visit(n, update));
+          if (record.removedNodes.length)
+            for (const node of changed) {
+              if (!(node instanceof Attr ? node.ownerElement : node)?.isConnected)
+                changed.delete(node);
+            }
+        } else if (record.type === "attributes" && record.target instanceof Element) {
           const a = record.target.getAttributeNode(record.attributeName!);
           if (a) visit(a, update);
         } else visit(record.target, update);
@@ -101,7 +113,8 @@ export function LanguageToggle() {
           if (old && old.output === node.nodeValue) node.nodeValue = old.source;
           originals.delete(node);
         };
-        visit(document.body, restore);
+        changed.forEach(restore);
+        changed.clear();
         const title = document.querySelector("title");
         if (title) visit(title, restore);
       }

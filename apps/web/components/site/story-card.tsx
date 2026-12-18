@@ -74,24 +74,33 @@ export function titleColor(summary: { marketMoving: boolean }): string {
   return summary.marketMoving ? "text-red-700" : "text-black";
 }
 
+export function Parallel({ tr, en }: { tr: string; en?: string | null }) {
+  if (!en) return <>{tr}</>;
+  return (
+    <span translate="no">
+      <span className="copy-tr">{tr}</span>
+      <span className="copy-en">{en}</span>
+    </span>
+  );
+}
 type AiSummary = { aiBrief: string | null; aiOpinion: string | null };
 
 const AI_NOTICE =
   "Bu bölüm yapay zekâ tarafından otomatik yazılmıştır. Haber değil yorumdur; hata içerebilir ve yatırım tavsiyesi değildir.";
 
-function AiInsightBody({ summary }: { summary: AiSummary }) {
+function AiInsightBody({ summary, en }: { summary: AiSummary; en?: AiSummary }) {
   return (
     <div className="space-y-2">
       {summary.aiBrief && (
         <p className="text-gray-800">
           <span className="font-medium">Yapay zekâ ile kısaca: </span>
-          {summary.aiBrief}
+          <Parallel tr={summary.aiBrief} en={en?.aiBrief} />
         </p>
       )}
       {summary.aiOpinion && (
         <p className="text-gray-800">
           <span className="font-medium">Yapay zekâ yorumu: </span>
-          {summary.aiOpinion}
+          <Parallel tr={summary.aiOpinion} en={en?.aiOpinion} />
         </p>
       )}
       <p className="text-xs text-gray-500">{AI_NOTICE}</p>
@@ -104,13 +113,35 @@ function AiInsightBody({ summary }: { summary: AiSummary }) {
  * metninden ayrı, turkuaz çerçeveyle ve açık uyarıyla gösterilir. Kartta kapalı
  * gelir (akış uzamasın), haber sayfasında açık.
  */
-export function AiInsight({ summary, open = false }: { summary: AiSummary; open?: boolean }) {
+export function AiInsight({
+  summary,
+  en,
+  open = false,
+}: {
+  summary: AiSummary;
+  en?: AiSummary;
+  open?: boolean;
+}) {
   const speech = aiSpeech(summary);
   if (!speech) return null;
   const heading = (
     <>
       <span aria-hidden="true">🤖 </span>Yapay zekâ görüşü{" "}
-      <SpeakSection text={speech} label="Yapay zekâ görüşü" />
+      <SpeakSection
+        text={speech}
+        englishText={
+          en
+            ? [
+                "AI perspective. This section was written by AI and is not investment advice.",
+                en.aiBrief,
+                en.aiOpinion,
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : undefined
+        }
+        label="Yapay zekâ görüşü"
+      />
     </>
   );
   if (open) {
@@ -120,7 +151,7 @@ export function AiInsight({ summary, open = false }: { summary: AiSummary; open?
         className="space-y-2 rounded-lg border border-teal-300 bg-teal-50 p-4"
       >
         <h2 className="text-sm font-semibold uppercase tracking-wide text-teal-900">{heading}</h2>
-        <AiInsightBody summary={summary} />
+        <AiInsightBody summary={summary} en={en} />
       </section>
     );
   }
@@ -131,7 +162,7 @@ export function AiInsight({ summary, open = false }: { summary: AiSummary; open?
         <span className="font-normal text-teal-700 group-open:hidden"> · göster</span>
       </summary>
       <div className="mt-2">
-        <AiInsightBody summary={summary} />
+        <AiInsightBody summary={summary} en={en} />
       </div>
     </details>
   );
@@ -140,6 +171,7 @@ export function AiInsight({ summary, open = false }: { summary: AiSummary; open?
 export function StoryCard({ story }: { story: FeedStory }) {
   const summary = story.summaries[0];
   if (!summary) return null;
+  const en = story.summaries.find((row) => row.lang === "en" && row.updatedAt >= summary.updatedAt);
   const speech = speechParts(summary);
   return (
     <article className="space-y-2 py-5">
@@ -149,19 +181,29 @@ export function StoryCard({ story }: { story: FeedStory }) {
           href={`/haber/${story.slug}`}
           className={summary.marketMoving ? "hover:underline" : "hover:text-blue-700"}
         >
-          {summary.title}
+          <Parallel tr={summary.title} en={en?.title} />
         </Link>{" "}
-        <SpeakSection text={speech.title} label="Başlık" />
+        <SpeakSection text={speech.title} englishText={en?.title} label="Başlık" />
       </h3>
       <p className="text-gray-800">
         <span className="font-medium">Ne oldu? </span>
-        <SpeakSection text={speech.whatHappened} label="Ne oldu?" /> {summary.whatHappened}
+        <SpeakSection
+          text={speech.whatHappened}
+          englishText={en?.whatHappened}
+          label="Ne oldu?"
+        />{" "}
+        <Parallel tr={summary.whatHappened} en={en?.whatHappened} />
       </p>
       <p className="text-gray-700">
         <span className="font-medium">Neden önemli? </span>
-        <SpeakSection text={speech.whyItMatters} label="Neden önemli?" /> {summary.whyItMatters}
+        <SpeakSection
+          text={speech.whyItMatters}
+          englishText={en?.whyItMatters}
+          label="Neden önemli?"
+        />{" "}
+        <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} />
       </p>
-      <AiInsight summary={summary} />
+      <AiInsight summary={summary} en={en} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
         {story.publishedAt && (
           <time dateTime={story.publishedAt.toISOString()} className="tabular-nums">
