@@ -127,8 +127,8 @@ export default async function SubscribersPage({
         </form>
       </div>
       <p className="mt-3 text-sm text-gray-600">
-        Abone olan ya da sitede hesap açan herkes burada listelenir. &quot;Abone değil&quot; olanlar hesap açmış ama
-        bültene abone olmamış (ya da onay bağlantısına tıklamamış) kişilerdir.
+        Abone olan ya da sitede hesap açan herkes burada listelenir. &quot;Abone değil&quot; olanlar
+        hesap açmış ama bültene abone olmamış (ya da onay bağlantısına tıklamamış) kişilerdir.
       </p>
 
       {rows.length === 0 ? (
