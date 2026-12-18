@@ -56,7 +56,13 @@ async function overLimit(client: Redis, key: string, limit: number, ttlSeconds: 
   return value > limit;
 }
 
-async function callGemini(apiKey: string, model: string, company: Company, question: string) {
+async function callGemini(
+  apiKey: string,
+  model: string,
+  company: Company,
+  question: string,
+  search: boolean,
+) {
   const response = await fetch(ENDPOINT, {
     method: "POST",
     headers: {
@@ -67,11 +73,11 @@ async function callGemini(apiKey: string, model: string, company: Company, quest
     body: JSON.stringify({
       model,
       store: false,
-      ...buildAskPrompt(company, question),
-      tools: [{ type: "google_search" }],
+      ...buildAskPrompt(company, question, search),
+      ...(search ? { tools: [{ type: "google_search" }] } : {}),
       generation_config: { max_output_tokens: 2000 },
     }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(25_000),
   });
   const data: unknown = await response.json().catch(() => ({}));
   return { status: response.status, data: Array.isArray(data) ? data[0] : data };
@@ -132,25 +138,31 @@ export async function askAboutCompany(
   const models = GEMINI_SEARCH_MODELS.split(",")
     .map((m) => m.trim())
     .filter(Boolean);
-  for (const model of models) {
+  // Önce Google Arama ile; hiçbir model aramayla yanıt veremezse aramasız (uyarıyla).
+  const attempts = [
+    ...models.map((model) => ({ model, search: true })),
+    ...models.map((model) => ({ model, search: false })),
+  ];
+  for (const { model, search } of attempts) {
+    const label = `${model}${search ? " + Google Arama" : " (aramasız)"}`;
     let result: { status: number; data: unknown };
     try {
-      result = await callGemini(GEMINI_API_KEY, model, company, question);
+      result = await callGemini(GEMINI_API_KEY, model, company, question, search);
     } catch (error) {
-      console.warn(`[sor] ${model} yanıt vermedi: ${(error as Error).message}`);
+      console.warn(`[sor] ${label} yanıt vermedi: ${(error as Error).message}`);
       continue;
     }
     if (result.status === 200) {
-      const answer = parseGroundedAnswer(result.data, now);
+      const answer = parseGroundedAnswer(result.data, now, search);
       if (!answer) {
-        console.warn(`[sor] ${model} boş ya da tamamlanmamış yanıt döndürdü`);
+        console.warn(`[sor] ${label} boş ya da tamamlanmamış yanıt döndürdü`);
         continue;
       }
       await client.set(cacheKey, JSON.stringify(answer), "EX", CACHE_SECONDS).catch(() => {});
       return { ok: true, answer, cached: false };
     }
     const message = (result.data as { error?: { message?: string } })?.error?.message;
-    console.warn(`[sor] ${model} hata ${result.status}: ${message ?? "bilinmiyor"}`);
+    console.warn(`[sor] ${label} hata ${result.status}: ${message ?? "bilinmiyor"}`);
   }
   return {
     ok: false,

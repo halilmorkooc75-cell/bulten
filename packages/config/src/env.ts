@@ -36,9 +36,10 @@ const fields = {
   /**
    * Şirket sayfasındaki "Yapay zekâya sor" kutusu için Google Arama destekli
    * Gemini modelleri, virgülle ayrılmış (ilki yoğunsa sıradaki denenir).
-   * Ücretsiz katmanda Google Arama yalnız 2.5 Flash / Flash-Lite'ta açık (günde 500 istek).
+   * Google Arama desteği yoksa aynı modeller aramasız denenir (yanıtta uyarı gösterilir).
+   * 2.5 modelleri yeni hesaplara kapatıldı (2026-12).
    */
-  GEMINI_SEARCH_MODELS: z.string().min(1).default("gemini-2.5-flash,gemini-2.5-flash-lite"),
+  GEMINI_SEARCH_MODELS: z.string().min(1).default("gemini-3.5-flash-lite,gemini-3.8-flash"),
   /**
    * Gmail ile gönderim (alan adı gerekmez, günde ~500 e-posta). Tanımlıysa e-postalar
    * Resend yerine bu hesabın SMTP sunucusundan, uygulama şifresiyle gönderilir.
