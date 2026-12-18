@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { FeedStory } from "@/lib/site/stories";
+import { speechSections } from "@/lib/site/speech";
 import { formatDateTime, hostname } from "./format";
+import { ListenButton } from "./listen-button";
 
 export function CategoryPills({ story }: { story: Pick<FeedStory, "storyTags"> }) {
   const categories = story.storyTags.filter(({ tag }) => tag.isCategory);
@@ -156,6 +158,7 @@ export function StoryCard({ story }: { story: FeedStory }) {
         {summary.whyItMatters}
       </p>
       <AiInsight summary={summary} />
+      <ListenButton sections={speechSections(summary)} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
         {story.publishedAt && (
           <time dateTime={story.publishedAt.toISOString()} className="tabular-nums">
