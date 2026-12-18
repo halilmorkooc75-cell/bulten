@@ -67,6 +67,13 @@ describe.skipIf(!databaseUrl)("ziyaretçi hesabı ve abonelik", () => {
     const session = await completeSignup(conn.db, result.token, new Date(clock));
     expect(session).not.toBeNull();
     expect(await completeSignup(conn.db, result.token, new Date(clock))).toBeNull();
+    const pending = await conn.db.query.memberLoginTokens.findMany({
+      where: eq(schema.memberLoginTokens.email, email),
+    });
+    expect(pending.every((row) => row.passwordHash === null)).toBe(true);
+    const stored = await conn.db.query.memberPasswords.findFirst();
+    expect(stored?.passwordHash).toMatch(/^scrypt\$/);
+    expect(stored?.passwordHash).not.toContain(password);
 
     const member = await findSessionMember(conn.db, session!.sessionToken);
     expect(member?.email).toBe(email);
