@@ -57,4 +57,13 @@ describe.skipIf(!databaseUrl)("web sitesi sorguları", () => {
     await expect(searchStories(conn.db, `"${word}" -yok OR ('`)).resolves.toBeDefined();
     expect(await searchStories(conn.db, "   ")).toEqual([]);
   });
+
+  it("aramada Türkçe harf farkı önemsizdir (i/ı/İ, ç/c…)", async () => {
+    // Metinde "aracı" ve "Geliştiriciler" yazıyor; ı/i ve büyük İ farkı sonucu değiştirmez.
+    expect((await searchStories(conn.db, `${word} ARACI`)).length).toBe(2);
+    expect((await searchStories(conn.db, `${word} araci`)).length).toBe(2);
+    expect((await searchStories(conn.db, `${word.toUpperCase()} gelıştırıcıler`)).length).toBe(2);
+    expect((await searchStories(conn.db, `${word} İÇİN`)).length).toBe(2);
+    expect(await searchStories(conn.db, `${word} olmayankelime`)).toEqual([]);
+  });
 });

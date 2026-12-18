@@ -1,7 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { brand } from "@bulten/email-templates";
+import { COMPANY_SUGGESTIONS } from "@bulten/config/companies";
+import { COMPANY_LOGOS } from "@/components/site/company-card";
 import { PageViewTracker } from "@/components/site/page-view-tracker";
+import { SiteSearch } from "@/components/site/site-search";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getCurrentMember } from "@/lib/auth/member-session";
 
@@ -45,18 +48,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
             </Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <form action="/ara" role="search">
-              <label htmlFor="site-search" className="sr-only">
-                Haberlerde ara
-              </label>
-              <input
-                id="site-search"
-                type="search"
-                name="q"
-                placeholder="Haberlerde ara"
-                className="w-40 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm sm:w-56"
-              />
-            </form>
+            <SiteSearch companies={COMPANY_SUGGESTIONS} logos={[...COMPANY_LOGOS]} />
             {member?.status === "active" && (
               <Link
                 href="/hesabim"

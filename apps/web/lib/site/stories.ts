@@ -1,4 +1,5 @@
-import { and, desc, eq, exists, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { foldSearchText } from "@bulten/config/companies";
 import { schema, type Database } from "@bulten/database";
 
 const { issueItems, issues, rawItems, stories, storySummaries, storyTags, tags } = schema;
@@ -102,24 +103,49 @@ export async function getCategory(db: Database, slug: string) {
   return db.query.tags.findFirst({ where: and(eq(tags.slug, slug), eq(tags.isCategory, true)) });
 }
 
-/** Türkçe tam metin arama; kullanıcı girdisi websearch_to_tsquery ile güvenle ayrıştırılır. */
+/** SQL tarafında foldSearchText'in karşılığı: Türkçe harfler sadeleşir, küçük harfe iner. */
+function foldSql(expr: SQL) {
+  return sql`lower(translate(${expr}, 'ıİIçÇğĞöÖşŞüÜâÂîÎûÛ', 'iiicCgGoOsSuUaAiIuU'))`;
+}
+
+/**
+ * Türkçe tam metin arama; kullanıcı girdisi websearch_to_tsquery ile güvenle
+ * ayrıştırılır. Türkçe harf farkı sonucu değiştirmesin diye ("nvıdıa" ↔
+ * "NVIDIA", "cip" ↔ "çip") sorgu bir de sadeleştirilmiş haliyle aranır ve 3+
+ * harfli her kelime sadeleştirilmiş metinde parça olarak da aranır.
+ */
 export async function searchStories(db: Database, query: string, limit = 30) {
   const q = query.trim().slice(0, 200);
   if (!q) return [];
+  const folded = foldSearchText(q);
   const tsQuery = sql`websearch_to_tsquery('turkish', ${q})`;
+  const tsFolded = sql`websearch_to_tsquery('turkish', ${folded})`;
+  const words = folded
+    .replace(/["'()|!&:*<>\\-]/g, " ")
+    .split(" ")
+    .filter((w) => w.length >= 3 && w !== "or")
+    .slice(0, 8);
+  const haystack = foldSql(
+    sql`${storySummaries.title} || ' ' || ${storySummaries.whatHappened} || ' ' || ${storySummaries.whyItMatters}`,
+  );
+  const textMatch =
+    words.length > 0
+      ? and(...words.map((w) => sql`${haystack} like ${`%${escapeLike(w)}%`}`))
+      : undefined;
+  const matchers = [
+    sql`${storySummaries.searchVector} @@ ${tsQuery}`,
+    sql`${storySummaries.searchVector} @@ ${tsFolded}`,
+    ...(textMatch ? [textMatch] : []),
+  ];
   const matches = await db
     .select({ id: stories.id })
     .from(storySummaries)
     .innerJoin(stories, eq(storySummaries.storyId, stories.id))
-    .where(
-      and(
-        isPublic,
-        eq(storySummaries.lang, "tr"),
-        sql`${storySummaries.searchVector} @@ ${tsQuery}`,
-      ),
-    )
+    .where(and(isPublic, eq(storySummaries.lang, "tr"), or(...matchers)))
     .orderBy(
-      desc(sql`ts_rank(${storySummaries.searchVector}, ${tsQuery})`),
+      desc(
+        sql`greatest(ts_rank(${storySummaries.searchVector}, ${tsQuery}), ts_rank(${storySummaries.searchVector}, ${tsFolded}))`,
+      ),
       desc(stories.publishedAt),
     )
     .limit(limit);
@@ -132,6 +158,11 @@ export async function searchStories(db: Database, query: string, limit = 30) {
   });
   // Sıralamayı arama alakasına göre koru.
   return ids.flatMap((id) => rows.filter((row) => row.id === id));
+}
+
+/** LIKE içinde % ve _ joker sayılmasın. */
+function escapeLike(text: string) {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /** Gönderilmiş bültenler, en yeniden eskiye. */

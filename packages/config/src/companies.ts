@@ -1083,3 +1083,66 @@ export function findCompaniesInText(input: { title: string; body?: string }, lim
     .slice(0, limit)
     .map((s) => s.company);
 }
+
+/**
+ * Aramada Türkçe harf farkları sorun olmasın: "NVIDIA", "nvıdıa", "Nvİdİa"
+ * hepsi "nvidia" olur. ı/İ/I → i, ç → c, ğ → g, ö → o, ş → s, ü → u, şapkalı
+ * harfler şapkasız olur; diğer aksanlar da atılır.
+ */
+export function foldSearchText(input: string): string {
+  return input
+    .replace(/[ıIİ]/g, "i")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export type CompanySuggestion = {
+  slug: string;
+  name: string;
+  ticker?: string;
+  /** Aramada eşleşecek adlar, foldSearchText'ten geçmiş halde. */
+  keys: string[];
+};
+
+/** Arama kutusunun önerileri için hafif liste (biyografiler tarayıcıya gitmesin). */
+export const COMPANY_SUGGESTIONS: CompanySuggestion[] = COMPANIES.map((company) => ({
+  slug: company.slug,
+  name: company.name,
+  ticker: company.ticker,
+  keys: [...new Set([company.name, ...company.aliases, company.ticker ?? ""])]
+    .filter(Boolean)
+    .map(foldSearchText),
+}));
+
+/**
+ * Yazılan metinle başlayan şirketler: "n" → NVIDIA, "op" → OpenAI. Adın ya da
+ * takma adın herhangi bir kelimesinin başı da sayılır ("micro" → Microsoft,
+ * "nadella" → Microsoft); tek harfte yalnız baştan eşleşme sayılır ki "n"
+ * yazınca adı N ile başlayanlar gelsin. Baştan eşleşenler önce, sonra alfabetik.
+ */
+export function suggestCompanies(
+  query: string,
+  list: CompanySuggestion[] = COMPANY_SUGGESTIONS,
+  limit = 8,
+): CompanySuggestion[] {
+  const q = foldSearchText(query);
+  if (!q) return [];
+  const scored: { item: CompanySuggestion; score: number }[] = [];
+  for (const item of list) {
+    let score = 0;
+    for (const key of item.keys) {
+      if (key.startsWith(q)) score = Math.max(score, 2);
+      else if (q.length >= 2 && key.split(/[\s\-().]+/).some((word) => word.startsWith(q))) {
+        score = Math.max(score, 1);
+      }
+    }
+    if (score > 0) scored.push({ item, score });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name, "tr"))
+    .slice(0, limit)
+    .map((s) => s.item);
+}
