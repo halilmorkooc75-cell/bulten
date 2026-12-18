@@ -112,7 +112,7 @@ export default async function AccountPage({
               <input type="checkbox" name="consent" required className="mt-0.5" />
               <span>
                 Seçtiğim haberleri e-postayla almak istiyorum.{" "}
-                <Link href="/gizlilik" className="underline">
+                <Link href="/kvkk" className="underline">
                   Aydınlatma metnini
                 </Link>{" "}
                 okudum; istediğim zaman tek tıkla ayrılabilirim.

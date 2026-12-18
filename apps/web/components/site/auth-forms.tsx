@@ -142,6 +142,16 @@ export function SignupForm() {
         defaultValue={state.email}
       />
       <NewPasswordFields idPrefix="kayit" />
+      <label className="flex items-start gap-2 text-sm text-gray-700">
+        <input type="checkbox" name="aydinlatma" required className="mt-1" />
+        <span>
+          <Link href="/kvkk" target="_blank" className="text-blue-700 underline">
+            KVKK aydınlatma metnini
+          </Link>{" "}
+          okudum. Kişisel verilerimin üyelik hizmeti için bu metinde anlatıldığı şekilde
+          işleneceğini biliyorum.
+        </span>
+      </label>
       <BotTrap />
       <Error state={state} />
       <Submit>Kayıt ol</Submit>

@@ -71,8 +71,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
           <span>
             © {new Date().getFullYear()} {brand.name}
           </span>
-          <Link href="/gizlilik" className="hover:underline">
-            Gizlilik ve KVKK
+          <Link href="/kvkk" className="hover:underline">
+            KVKK aydınlatma metni
           </Link>
           <a href="/rss.xml" className="hover:underline">
             RSS
