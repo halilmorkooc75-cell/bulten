@@ -4,6 +4,7 @@ import { brand } from "@bulten/email-templates";
 import { COMPANY_SUGGESTIONS } from "@bulten/config/companies";
 import { COMPANY_LOGOS } from "@/components/site/company-card";
 import { PageViewTracker } from "@/components/site/page-view-tracker";
+import { SelectionSpeaker } from "@/components/site/selection-speaker";
 import { SiteSearch } from "@/components/site/site-search";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getCurrentMember } from "@/lib/auth/member-session";
@@ -13,6 +14,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   return (
     <div className="flex min-h-screen flex-col">
       <PageViewTracker />
+      <SelectionSpeaker />
       <div aria-hidden="true" className="site-watermark" />
       <header className="border-b border-gray-200">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">

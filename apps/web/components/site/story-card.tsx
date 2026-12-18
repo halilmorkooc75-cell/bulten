@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { FeedStory } from "@/lib/site/stories";
-import { speechSections } from "@/lib/site/speech";
+import { aiSpeech, speechParts, speechSections } from "@/lib/site/speech";
 import { formatDateTime, hostname } from "./format";
-import { ListenButton } from "./listen-button";
+import { ListenButton, SpeakSection } from "./listen-button";
 
 export function CategoryPills({ story }: { story: Pick<FeedStory, "storyTags"> }) {
   const categories = story.storyTags.filter(({ tag }) => tag.isCategory);
@@ -105,10 +105,12 @@ function AiInsightBody({ summary }: { summary: AiSummary }) {
  * gelir (akış uzamasın), haber sayfasında açık.
  */
 export function AiInsight({ summary, open = false }: { summary: AiSummary; open?: boolean }) {
-  if (!summary.aiBrief && !summary.aiOpinion) return null;
+  const speech = aiSpeech(summary);
+  if (!speech) return null;
   const heading = (
     <>
-      <span aria-hidden="true">🤖 </span>Yapay zekâ görüşü
+      <span aria-hidden="true">🤖 </span>Yapay zekâ görüşü{" "}
+      <SpeakSection text={speech} label="Yapay zekâ görüşü" />
     </>
   );
   if (open) {
@@ -138,6 +140,7 @@ export function AiInsight({ summary, open = false }: { summary: AiSummary; open?
 export function StoryCard({ story }: { story: FeedStory }) {
   const summary = story.summaries[0];
   if (!summary) return null;
+  const speech = speechParts(summary);
   return (
     <article className="space-y-2 py-5">
       {summary.marketMoving && <MarketMovingBadge />}
@@ -147,15 +150,16 @@ export function StoryCard({ story }: { story: FeedStory }) {
           className={summary.marketMoving ? "hover:underline" : "hover:text-blue-700"}
         >
           {summary.title}
-        </Link>
+        </Link>{" "}
+        <SpeakSection text={speech.title} label="Başlık" />
       </h3>
       <p className="text-gray-800">
         <span className="font-medium">Ne oldu? </span>
-        {summary.whatHappened}
+        <SpeakSection text={speech.whatHappened} label="Ne oldu?" /> {summary.whatHappened}
       </p>
       <p className="text-gray-700">
         <span className="font-medium">Neden önemli? </span>
-        {summary.whyItMatters}
+        <SpeakSection text={speech.whyItMatters} label="Neden önemli?" /> {summary.whyItMatters}
       </p>
       <AiInsight summary={summary} />
       <ListenButton sections={speechSections(summary)} />

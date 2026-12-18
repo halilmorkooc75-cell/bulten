@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { remainingChunks, speechChunks, speechSections } from "@/lib/site/speech";
+import { pickTurkishVoice, remainingChunks, speechChunks, speechSections } from "@/lib/site/speech";
 
 const summary = {
   title: "Nvidia yeni çipini tanıttı",
@@ -51,5 +51,28 @@ describe("hız değişince kaldığı yerden sürme", () => {
 
   it("okuma bitmişse boş döner", () => {
     expect(remainingChunks(chunks, { chunk: 3, char: 0 })).toEqual([]);
+  });
+});
+
+describe("ses seçimi", () => {
+  const v = (name: string, lang = "tr-TR") => ({ name, lang });
+
+  it("Türkçe kadın sesini erkek sesine tercih eder", () => {
+    const voices = [
+      v("Microsoft Tolga - Turkish (Turkey)"),
+      v("Google US English", "en-US"),
+      v("Microsoft Emel Online (Natural) - Turkish (Turkey)"),
+    ];
+    expect(pickTurkishVoice(voices)?.name).toContain("Emel");
+    expect(pickTurkishVoice([v("Cem"), v("Yelda")])?.name).toBe("Yelda");
+    expect(pickTurkishVoice([v("Tolga"), v("Google Türkçe")])?.name).toBe("Google Türkçe");
+  });
+
+  it("kadın sesi yoksa bilinmeyen Türkçe sesi, o da yoksa erkek sesi seçer", () => {
+    expect(pickTurkishVoice([v("Tolga"), v("tr-tr-x-abc-local", "tr_TR")])?.name).toBe(
+      "tr-tr-x-abc-local",
+    );
+    expect(pickTurkishVoice([v("Tolga")])?.name).toBe("Tolga");
+    expect(pickTurkishVoice([v("Samantha", "en-US")])).toBeUndefined();
   });
 });

@@ -11,22 +11,31 @@ export type SpeakableSummary = {
   aiOpinion: string | null;
 };
 
-/** Okuma sırası: başlık, Ne oldu?, Neden önemli?, Yapay zekâ görüşü. */
-export function speechSections(summary: SpeakableSummary): string[] {
-  const sections = [
-    summary.title,
-    `Ne oldu? ${summary.whatHappened}`,
-    `Neden önemli? ${summary.whyItMatters}`,
-  ];
+/** "Yapay zekâ görüşü" bölümünün okunacak metni (kısa uyarıyla); yoksa null. */
+export function aiSpeech(summary: Pick<SpeakableSummary, "aiBrief" | "aiOpinion">): string | null {
   const ai: string[] = [];
   if (summary.aiBrief) ai.push(`Yapay zekâ ile kısaca: ${summary.aiBrief}`);
   if (summary.aiOpinion) ai.push(`Yapay zekâ yorumu: ${summary.aiOpinion}`);
-  if (ai.length > 0) {
-    sections.push(
-      `Yapay zekâ görüşü. Bu bölüm yapay zekâ tarafından yazılmıştır ve yatırım tavsiyesi değildir. ${ai.join(" ")}`,
-    );
-  }
-  return sections.map(clean).filter((s) => s.length > 0);
+  if (ai.length === 0) return null;
+  return clean(
+    `Yapay zekâ görüşü. Bu bölüm yapay zekâ tarafından yazılmıştır ve yatırım tavsiyesi değildir. ${ai.join(" ")}`,
+  );
+}
+
+/** Tek tek okunabilen bölümler (her birinin yanında küçük 🔊 var). */
+export function speechParts(summary: SpeakableSummary) {
+  return {
+    title: clean(summary.title),
+    whatHappened: clean(`Ne oldu? ${summary.whatHappened}`),
+    whyItMatters: clean(`Neden önemli? ${summary.whyItMatters}`),
+    ai: aiSpeech(summary),
+  };
+}
+
+/** "Tümünü dinle" okuma sırası: başlık, Ne oldu?, Neden önemli?, Yapay zekâ görüşü. */
+export function speechSections(summary: SpeakableSummary): string[] {
+  const p = speechParts(summary);
+  return [p.title, p.whatHappened, p.whyItMatters, p.ai ?? ""].filter((s) => s.length > 0);
 }
 
 const MAX_CHUNK = 220;
@@ -102,4 +111,38 @@ function sentenceStart(text: string, char: number): number {
     start = m.index + m[0].length;
   }
   return start;
+}
+
+/** Bilinen Türkçe kadın sesleri (Windows/Edge, Chrome, Apple). */
+const FEMALE_VOICES = [
+  "emel",
+  "yelda",
+  "google türkçe",
+  "filiz",
+  "seda",
+  "zeynep",
+  "female",
+  "kadın",
+];
+/** Bilinen Türkçe erkek sesleri; kadın sesi yoksa da en sona kalırlar. */
+const MALE_VOICES = ["tolga", "ahmet", "cem", "male", "erkek"];
+
+type VoiceLike = { name: string; lang: string; localService?: boolean };
+
+/**
+ * Kullanıcı tercihi: kadın sesi. Önce bilinen Türkçe kadın sesi, yoksa erkek
+ * olduğu bilinmeyen herhangi bir Türkçe ses, en son erkek ses seçilir.
+ */
+export function pickTurkishVoice<V extends VoiceLike>(voices: readonly V[]): V | undefined {
+  const turkish = voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("tr"));
+  const name = (v: V) => v.name.toLocaleLowerCase("tr");
+  const has = (v: V, list: string[]) =>
+    list.some((n) => name(v).includes(n) && !(n === "male" && name(v).includes("female")));
+  const score = (v: V) => (has(v, FEMALE_VOICES) ? 0 : has(v, MALE_VOICES) ? 2 : 1);
+  return [...turkish].sort((a, b) => score(a) - score(b))[0];
+}
+
+/** Seçilen metinden düğme simgelerini ve fazla boşlukları ayıklar. */
+export function cleanSelection(text: string): string {
+  return clean(text.replace(/[🔊🤖▶■❚↗●]/gu, " "));
 }
