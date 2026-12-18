@@ -113,8 +113,14 @@ function foldSql(expr: SQL) {
  * ayrıştırılır. Türkçe harf farkı sonucu değiştirmesin diye ("nvıdıa" ↔
  * "NVIDIA", "cip" ↔ "çip") sorgu bir de sadeleştirilmiş haliyle aranır ve 3+
  * harfli her kelime sadeleştirilmiş metinde parça olarak da aranır.
+ * `aliases` verilirse yalnız o şirketi anan haberler döner (şirket sayfasındaki arama).
  */
-export async function searchStories(db: Database, query: string, limit = 30) {
+export async function searchStories(
+  db: Database,
+  query: string,
+  limit = 30,
+  options: { aliases?: string[] } = {},
+) {
   const q = query.trim().slice(0, 200);
   if (!q) return [];
   const folded = foldSearchText(q);
@@ -141,7 +147,14 @@ export async function searchStories(db: Database, query: string, limit = 30) {
     .select({ id: stories.id })
     .from(storySummaries)
     .innerJoin(stories, eq(storySummaries.storyId, stories.id))
-    .where(and(isPublic, eq(storySummaries.lang, "tr"), or(...matchers)))
+    .where(
+      and(
+        isPublic,
+        eq(storySummaries.lang, "tr"),
+        or(...matchers),
+        options.aliases?.length ? mentions(options.aliases) : undefined,
+      ),
+    )
     .orderBy(
       desc(
         sql`greatest(ts_rank(${storySummaries.searchVector}, ${tsQuery}), ts_rank(${storySummaries.searchVector}, ${tsFolded}))`,

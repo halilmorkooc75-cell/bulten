@@ -6,6 +6,7 @@ import { COMPANY_PROFILES_CHECKED, getCompany, tradingViewSymbol } from "@bulten
 import { brand } from "@bulten/email-templates";
 import { CompanyBadge, CompanyInfobox } from "@/components/site/company-card";
 import { CompanyFollow } from "@/components/site/company-follow";
+import { CompanySearch } from "@/components/site/company-search";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { formatLongDate } from "@/components/site/format";
 import { StockChart } from "@/components/site/stock-chart";
@@ -27,7 +28,7 @@ import {
 } from "@/lib/site/companies";
 import { siteUrl } from "@/lib/site/request";
 import { getStockChart } from "@/lib/site/stocks";
-import { listStoriesMentioning } from "@/lib/site/stories";
+import { listStoriesMentioning, searchStories } from "@/lib/site/stories";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -353,19 +354,21 @@ function Reports({ slug, reports }: { slug: string; reports: CompanyReportRow[] 
 export default async function CompanyPage({
   params,
   searchParams,
-}: Params & { searchParams: Promise<{ takip?: string }> }) {
+}: Params & { searchParams: Promise<{ takip?: string; ara?: string }> }) {
   await connection();
   const company = getCompany((await params).slug);
   if (!company) notFound();
-  const [member, { takip }] = await Promise.all([getCurrentMember(), searchParams]);
+  const [member, { takip, ara }] = await Promise.all([getCurrentMember(), searchParams]);
+  const query = (ara ?? "").trim().slice(0, 200);
 
   const db = getDb();
   const hasStock = company.status === "public" && !!company.ticker;
-  const [financials, reports, news, stock] = await Promise.all([
+  const [financials, reports, news, stock, found] = await Promise.all([
     company.secCik ? getCompanyFinancials(db, company.slug) : Promise.resolve([]),
     company.secCik ? listCompanyReports(db, company.slug) : Promise.resolve([]),
     listStoriesMentioning(db, company.aliases, 6),
     hasStock ? getStockChart(company.ticker!) : Promise.resolve(null),
+    query ? searchStories(db, query, 20, { aliases: company.aliases }) : Promise.resolve(null),
   ]);
   const latestWithEps = financials.find((row) => row.epsDiluted !== null);
 
@@ -418,6 +421,32 @@ export default async function CompanyPage({
               {paragraph}
             </p>
           ))}
+          <CompanySearch slug={company.slug} companyName={company.name} initialQuery={query}>
+            {found && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-gray-700">
+                  Sitedeki haberler: &quot;{query}&quot;{" "}
+                  {found.length > 0 ? `(${found.length} sonuç)` : ""}
+                </h3>
+                {found.length === 0 ? (
+                  <p className="text-sm text-gray-600">
+                    Sitemizde {company.name} ile ilgili bu konuda haber bulunamadı. Tüm haberlerde
+                    aramak için{" "}
+                    <Link href={`/ara?q=${encodeURIComponent(query)}`} className="underline">
+                      genel aramayı
+                    </Link>{" "}
+                    deneyin ya da yukarıdaki &quot;Yapay zekâya sor&quot; düğmesine basın.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-gray-200">
+                    {found.map((story) => (
+                      <StoryCard key={story.id} story={story} showDate />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </CompanySearch>
         </section>
 
         <section className="space-y-3">

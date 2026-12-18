@@ -34,6 +34,12 @@ const fields = {
   /** Bülten giriş yazısı için Gemini modeli. */
   GEMINI_INTRO_MODEL: z.string().min(1).default("gemini-3.8-flash"),
   /**
+   * Şirket sayfasındaki "Yapay zekâya sor" kutusu için Google Arama destekli
+   * Gemini modelleri, virgülle ayrılmış (ilki yoğunsa sıradaki denenir).
+   * Ücretsiz katmanda Google Arama yalnız 2.5 Flash / Flash-Lite'ta açık (günde 500 istek).
+   */
+  GEMINI_SEARCH_MODELS: z.string().min(1).default("gemini-2.5-flash,gemini-2.5-flash-lite"),
+  /**
    * Gmail ile gönderim (alan adı gerekmez, günde ~500 e-posta). Tanımlıysa e-postalar
    * Resend yerine bu hesabın SMTP sunucusundan, uygulama şifresiyle gönderilir.
    */

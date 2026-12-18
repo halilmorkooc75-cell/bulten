@@ -189,7 +189,8 @@ export default function KvkkPage() {
         </li>
         <li>
           <strong>Upstash</strong>: geçici iş kuyruğu (sunucular Frankfurt, Almanya); e-posta
-          gönderim işleri sırasında kısa süreli olarak e-posta adresiniz.
+          gönderim işleri sırasında kısa süreli olarak e-posta adresiniz; &quot;Yapay zekâya
+          sor&quot; kutusunun soru önbelleği ve istek sayaçları.
         </li>
         <li>
           <strong>GitHub (Actions)</strong>: haberlerin toplandığı ve e-postaların gönderildiği
@@ -209,6 +210,16 @@ export default function KvkkPage() {
         sorumluluğunda işleyebilir. Hisse fiyatları ve şirket bilançoları ise sunucularımız
         tarafından herkese açık kaynaklardan (Yahoo Finance, ABD SEC) alınır; bu sırada sizinle
         ilgili hiçbir bilgi paylaşılmaz.
+      </p>
+      <p>
+        <strong>Yapay zekâya sor:</strong> Şirket sayfalarındaki &quot;Yapay zekâya sor&quot;
+        kutusuna yazdığınız soru, yanıtın internette aranarak üretilmesi için Google&apos;a (Gemini
+        API, ücretsiz katman) gönderilir; soruyla birlikte adınız, e-posta adresiniz veya IP
+        adresiniz gönderilmez. Google ücretsiz katmanda gönderilen metni kendi ürünlerini
+        geliştirmek için kullanabileceğinden bu kutuya kişisel bilgi yazmayınız. Aynı soru yeniden
+        sorulduğunda Google&apos;a tekrar gitmemek için soru ve yanıt en çok 6 saat Upstash&apos;te
+        saklanır. Kötüye kullanımı önlemek için IP adresinizin geri döndürülemez özeti (açık hâli
+        değil) ve soru sayınız en çok 24 saat tutulup kendiliğinden silinir.
       </p>
 
       <h2 id="yurt-disi">5. Yurt dışına aktarım</h2>
