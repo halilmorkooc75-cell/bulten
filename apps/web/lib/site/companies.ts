@@ -65,12 +65,26 @@ export function formatMoney(value: number | null | undefined, currency: string):
   return [number, unit, suffix].filter(Boolean).join(" ");
 }
 
+/**
+ * Dönemin "adı" olan bitiş tarihi. 52/53 haftalık mali yıl kullanan şirketler
+ * (NVIDIA, Apple, Intel, AMD, Broadcom…) çeyreği ay sonu yerine bir hafta
+ * sonunda kapatır; 30 Nisan yerine 1 Mayıs'ta biten çeyrek aslında Nisan
+ * çeyreğidir. Ayın ilk 7 gününde biten dönem önceki ayın son gününe çekilir,
+ * böylece tabloda aylar kaymaz. Gerçek tarih SEC raporunda ve PDF'te durur.
+ */
+export function nominalPeriodEnd(isoDate: string) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (date.getUTCDate() <= 7) date.setUTCDate(0);
+  return date.toISOString().slice(0, 10);
+}
+
 /** Mali yıl etiketi: takvim yılıyla bitmeyenlerde bitiş ayı da yazılır. */
 export function fiscalYearLabel(row: Pick<CompanyFinancialRow, "fiscalYear" | "periodEnd">) {
-  const month = Number(row.periodEnd.slice(5, 7));
+  const end = nominalPeriodEnd(row.periodEnd);
+  const month = Number(end.slice(5, 7));
   if (month === 12) return String(row.fiscalYear);
   const monthName = new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "UTC" }).format(
-    new Date(`${row.periodEnd}T00:00:00Z`),
+    new Date(`${end}T00:00:00Z`),
   );
   return `${row.fiscalYear} (${monthName})`;
 }
@@ -117,20 +131,22 @@ export async function getCompanyReport(
   return row ?? null;
 }
 
-function shortMonth(isoDate: string) {
+/** Dönemin kısa ay adı, ör. "Nis 2026" (52/53 haftalık yıllarda kaymadan). */
+export function periodMonthLabel(isoDate: string) {
   return new Intl.DateTimeFormat("tr-TR", {
     month: "short",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(`${isoDate}T00:00:00Z`));
+  }).format(new Date(`${nominalPeriodEnd(isoDate)}T00:00:00Z`));
 }
 
 /** Mali yılı takvim yılıyla aynı mı (Aralık'ta biten yıl). */
 export function isCalendarYear(
   row: Pick<CompanyReportRow, "fiscalYear" | "fiscalQuarter" | "periodEnd">,
 ) {
-  const month = Number(row.periodEnd.slice(5, 7));
-  return month === row.fiscalQuarter * 3 && Number(row.periodEnd.slice(0, 4)) === row.fiscalYear;
+  const end = nominalPeriodEnd(row.periodEnd);
+  const month = Number(end.slice(5, 7));
+  return month === row.fiscalQuarter * 3 && Number(end.slice(0, 4)) === row.fiscalYear;
 }
 
 /**
@@ -145,5 +161,5 @@ export function reportLabel(
     : `${row.fiscalQuarter}. çeyrek`;
   const amended = row.form.endsWith("/A") ? ", düzeltme" : "";
   if (isCalendarYear(row)) return `${row.fiscalYear} ${part}${amended}`;
-  return `${row.fiscalYear} mali yılı ${part} (${shortMonth(row.periodEnd)})${amended}`;
+  return `${row.fiscalYear} mali yılı ${part} (${periodMonthLabel(row.periodEnd)})${amended}`;
 }
