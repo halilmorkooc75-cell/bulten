@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, between, desc, eq } from "drizzle-orm";
 import { schema, type Database } from "@bulten/database";
 
 export type CompanyFinancialRow = typeof schema.companyFinancials.$inferSelect;
@@ -78,10 +78,44 @@ export function nominalPeriodEnd(isoDate: string) {
   return date.toISOString().slice(0, 10);
 }
 
-/** Dönemin düştüğü takvim yılı ve takvim çeyreği (Oca–Mar = 1 … Eki–Ara = 4). */
+/**
+ * Raporun yerleştirileceği takvim yılı ve takvim çeyreği (Oca–Mar = 1 …
+ * Eki–Ara = 4): dönem sonuna en yakın takvim çeyreği sonu, yani dönemle en
+ * çok örtüşen takvim çeyreği. NVIDIA'nın Ağu–Eki çeyreği 3. çeyreğe, Ocak'ta
+ * biten yılı önceki takvim yılının 4. çeyreğine düşer.
+ */
 export function calendarQuarterOf(periodEnd: string) {
-  const end = nominalPeriodEnd(periodEnd);
-  return { year: Number(end.slice(0, 4)), quarter: Math.ceil(Number(end.slice(5, 7)) / 3) };
+  const end = Date.parse(`${periodEnd}T00:00:00Z`);
+  const year = Number(periodEnd.slice(0, 4));
+  let best = { year, quarter: 1, distance: Infinity };
+  for (const y of [year - 1, year, year + 1]) {
+    for (const quarter of [1, 2, 3, 4]) {
+      // Çeyreğin son günü: sonraki çeyreğin ilk gününden bir gün önce.
+      const quarterEnd = Date.UTC(y, quarter * 3, 0);
+      const distance = Math.abs(end - quarterEnd);
+      if (distance < best.distance) best = { year: y, quarter, distance };
+    }
+  }
+  return { year: best.year, quarter: best.quarter };
+}
+
+const SHORT_MONTH = new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "UTC" });
+
+/**
+ * Dönemin kapsadığı aylar: "Ağu–Eki 2026", yıl dönümünde "Kas 2025–Oca 2026".
+ * Yıllık rapor için 12 ay: "Şub 2025–Oca 2026".
+ */
+export function periodMonthsLabel(periodEnd: string, months = 3) {
+  const end = new Date(`${nominalPeriodEnd(periodEnd)}T00:00:00Z`);
+  const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - (months - 1), 1));
+  const endYear = end.getUTCFullYear();
+  const startYear = start.getUTCFullYear();
+  const from = SHORT_MONTH.format(start);
+  const to = SHORT_MONTH.format(end);
+  if (months === 12 && end.getUTCMonth() === 11) return String(endYear);
+  return startYear === endYear
+    ? `${from}–${to} ${endYear}`
+    : `${from} ${startYear}–${to} ${endYear}`;
 }
 
 /** Mali yılın bittiği ay adı (ör. "Haziran"); takvim yılıyla bitiyorsa null. */
@@ -91,6 +125,11 @@ export function fiscalYearEndMonth(periodEnd: string) {
   return new Intl.DateTimeFormat("tr-TR", { month: "long", timeZone: "UTC" }).format(
     new Date(`${end}T00:00:00Z`),
   );
+}
+
+/** Çeyrekleri takvim çeyrekleriyle birebir örtüşüyor mu (Mar/Haz/Eyl/Ara'da bitiyor mu). */
+export function alignsWithCalendar(periodEnd: string) {
+  return Number(nominalPeriodEnd(periodEnd).slice(5, 7)) % 3 === 0;
 }
 
 /** Mali yıl etiketi: takvim yılıyla bitmeyenlerde bitiş ayı da yazılır. */
@@ -146,35 +185,62 @@ export async function getCompanyReport(
   return row ?? null;
 }
 
-/** Dönemin kısa ay adı, ör. "Nis 2026" (52/53 haftalık yıllarda kaymadan). */
-export function periodMonthLabel(isoDate: string) {
-  return new Intl.DateTimeFormat("tr-TR", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${nominalPeriodEnd(isoDate)}T00:00:00Z`));
+/**
+ * Yıllık raporla aynı mali yılın 3. çeyrek raporu (10-Q): yıl sonundan
+ * yaklaşık 3 ay önce biter. Son çeyreğin hesaplanması için gerekir.
+ */
+export async function getThirdQuarterReport(
+  db: Database,
+  slug: string,
+  annual: Pick<CompanyReport, "periodEnd">,
+): Promise<CompanyReport | null> {
+  const { companyReports: t } = schema;
+  const end = Date.parse(`${annual.periodEnd}T00:00:00Z`);
+  const day = (offset: number) => new Date(end - offset * 86_400_000).toISOString().slice(0, 10);
+  const [row] = await db
+    .select()
+    .from(t)
+    .where(
+      and(eq(t.companySlug, slug), eq(t.form, "10-Q"), between(t.periodEnd, day(110), day(70))),
+    )
+    .orderBy(desc(t.periodEnd))
+    .limit(1);
+  return row ?? null;
 }
 
-/** Mali yılı takvim yılıyla aynı mı (Aralık'ta biten yıl). */
-export function isCalendarYear(
-  row: Pick<CompanyReportRow, "fiscalYear" | "fiscalQuarter" | "periodEnd">,
-) {
-  const end = nominalPeriodEnd(row.periodEnd);
-  const month = Number(end.slice(5, 7));
-  return month === row.fiscalQuarter * 3 && Number(end.slice(0, 4)) === row.fiscalYear;
+type LabelRow = Pick<CompanyReportRow, "fiscalYear" | "fiscalQuarter" | "periodEnd" | "form">;
+
+const isAnnual = (row: Pick<CompanyReportRow, "form">) => row.form.startsWith("10-K");
+
+/**
+ * Sitedeki tabloyla aynı dilde rapor etiketi. Çeyrek: "2026 3. çeyrek
+ * (Ağu–Eki 2026)"; yıllık: "2025 yıllık rapor (Şub 2025–Oca 2026)";
+ * mali 4. çeyrek (yıllık rapordan hesaplanan): `quarter4: true`.
+ */
+export function reportLabel(row: LabelRow, options: { quarter4?: boolean } = {}) {
+  const { year, quarter } = calendarQuarterOf(row.periodEnd);
+  const amended = row.form.endsWith("/A") ? ", düzeltme" : "";
+  if (isAnnual(row) && !options.quarter4) {
+    const months = periodMonthsLabel(row.periodEnd, 12);
+    return months === String(year)
+      ? `${year} yıllık rapor${amended}`
+      : `${year} yıllık rapor (${months})${amended}`;
+  }
+  return `${year} ${quarter}. çeyrek (${periodMonthsLabel(row.periodEnd)})${amended}`;
 }
 
 /**
- * Rapor etiketi: "2026 3. çeyrek" ya da mali yılı farklı şirketlerde
- * "2027 mali yılı 3. çeyrek (Eki 2026)". Yıllık rapor (10-K) 4. çeyreği kapsar.
+ * Şirketin kendi mali takvimindeki adı, tablodaki takvim adından farklıysa:
+ * "Şirketin 2027 mali yılı 3. çeyreği". Aynıysa null.
  */
-export function reportLabel(
-  row: Pick<CompanyReportRow, "fiscalYear" | "fiscalQuarter" | "periodEnd" | "form">,
-) {
-  const part = row.form.startsWith("10-K")
-    ? "yıllık rapor (4. çeyrek)"
-    : `${row.fiscalQuarter}. çeyrek`;
-  const amended = row.form.endsWith("/A") ? ", düzeltme" : "";
-  if (isCalendarYear(row)) return `${row.fiscalYear} ${part}${amended}`;
-  return `${row.fiscalYear} mali yılı ${part} (${periodMonthLabel(row.periodEnd)})${amended}`;
+export function fiscalPeriodNote(row: LabelRow, options: { quarter4?: boolean } = {}) {
+  const { year, quarter } = calendarQuarterOf(row.periodEnd);
+  if (isAnnual(row) && !options.quarter4) {
+    return row.fiscalYear === year && fiscalYearEndMonth(row.periodEnd) === null
+      ? null
+      : `Şirketin ${row.fiscalYear} mali yılı`;
+  }
+  const fiscalQuarter = isAnnual(row) ? 4 : row.fiscalQuarter;
+  if (row.fiscalYear === year && fiscalQuarter === quarter) return null;
+  return `Şirketin ${row.fiscalYear} mali yılı ${fiscalQuarter}. çeyreği`;
 }

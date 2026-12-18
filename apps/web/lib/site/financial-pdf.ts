@@ -6,7 +6,9 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { Company } from "@bulten/config/companies";
 import type { FinancialStatement } from "@bulten/database";
 import { brand } from "@bulten/email-templates";
-import { reportLabel, type CompanyReport } from "./companies";
+import { fiscalPeriodNote, reportLabel, type CompanyReport } from "./companies";
+import { deriveFourthQuarter } from "./fourth-quarter";
+import { statementTitleTr } from "./statement-kind";
 
 /**
  * Bir SEC raporundaki (10-Q / 10-K) mali tabloların tamamı, özetlenmeden,
@@ -46,17 +48,6 @@ function longDate(isoDate: string) {
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00Z`),
   );
-}
-
-/** Tablo adının Türkçesi; bilinmiyorsa raporda geçen ad. */
-export function statementTitleTr(title: string): string {
-  const t = title.toLowerCase();
-  if (t.includes("comprehensive income")) return "Kapsamlı gelir tablosu";
-  if (t.includes("cash flow")) return "Nakit akış tablosu";
-  if (t.includes("balance sheet") || t.includes("financial position")) return "Bilanço";
-  if (/equity|stockholders|shareholders/.test(t)) return "Özkaynak değişim tablosu";
-  if (/income|operations|earnings/.test(t)) return "Gelir tablosu";
-  return title;
 }
 
 const MONTHS: Record<string, string> = {
@@ -336,9 +327,18 @@ export async function buildReportPdf(
   company: Company,
   report: CompanyReport,
   pageUrl: string,
+  options: {
+    /** Yıllık rapordan mali yılın son çeyreğini hesapla; 3. çeyrek raporu yanında verilir. */
+    quarter4?: { thirdQuarter: CompanyReport | null };
+  } = {},
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const label = reportLabel(report);
+  const quarter4 = options.quarter4 !== undefined && report.form.startsWith("10-K");
+  const label = reportLabel(report, { quarter4 });
+  const fiscalNote = fiscalPeriodNote(report, { quarter4 });
+  const statements = quarter4
+    ? deriveFourthQuarter(report.statements, options.quarter4!.thirdQuarter?.statements ?? null)
+    : report.statements;
   doc.setTitle(`${company.name} ${label} mali tablolar`);
   doc.setAuthor(brand.name);
   doc.setLanguage("tr-TR");
@@ -360,15 +360,30 @@ export async function buildReportPdf(
     14,
   );
   w.y -= 18;
-  draw(w.page, "Mali tablolar (tam metin)", MARGIN, w.y, regular, 11, MUTED);
+  draw(
+    w.page,
+    [
+      quarter4 ? "Mali tablolar (yıllık rapordan hesaplanan çeyrek)" : "Mali tablolar (tam metin)",
+      fiscalNote,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    MARGIN,
+    w.y,
+    regular,
+    11,
+    MUTED,
+  );
   w.y -= 26;
   w.line(w.y + 10, 0.8);
   const facts: [string, string][] = [
     [
       "Rapor türü",
-      report.form.startsWith("10-K")
-        ? `${report.form} (yıllık rapor)`
-        : `${report.form} (çeyreklik rapor)`,
+      quarter4
+        ? `${report.form} (yıllık rapor) + ${options.quarter4!.thirdQuarter?.form ?? "10-Q"} (3. çeyrek)`
+        : report.form.startsWith("10-K")
+          ? `${report.form} (yıllık rapor)`
+          : `${report.form} (çeyreklik rapor)`,
     ],
     ["Dönem sonu", longDate(report.periodEnd)],
     ["SEC'e veriliş", longDate(report.filedAt)],
@@ -393,7 +408,7 @@ export async function buildReportPdf(
 
   draw(w.page, "İçindekiler", MARGIN, w.y, bold, 11);
   w.y -= 18;
-  if (report.statements.length === 0) {
+  if (statements.length === 0) {
     draw(
       w.page,
       "Bu raporun tabloları SEC'te makinece okunabilir biçimde bulunamadı.",
@@ -405,16 +420,25 @@ export async function buildReportPdf(
     );
     w.y -= 16;
   }
-  report.statements.forEach((s, i) => {
+  statements.forEach((s, i) => {
     draw(w.page, `${i + 1}. ${statementTitleTr(s.title)}`, MARGIN, w.y, regular, 10);
     draw(w.page, fit(s.title, regular, 8, w.width - 200), MARGIN + 190, w.y, regular, 8, MUTED);
     w.y -= 15;
   });
   w.y -= 14;
-  for (const note of [
-    "Tablolar şirketin SEC'e verdiği rapordan, özetlenmeden ve rakamlara dokunulmadan alınmıştır. Kalem adları şirketin kullandığı İngilizce adlarla bırakılmıştır.",
-    "Parantez içindeki rakamlar eksi değerdir. Yıllık raporda (10-K) gelir tablosu 4. çeyreği değil yılın tamamını gösterir.",
-  ]) {
+  const notes = quarter4
+    ? [
+        "Şirketler mali yılın son çeyreği için ayrı rapor vermez; bu çeyrek yıllık raporun içindedir. Gelir tablosu, kapsamlı gelir ve nakit akışında çeyreğin rakamı, yıllık rapordaki 12 aylık tutardan 3. çeyrek raporundaki 9 aylık tutar çıkarılarak hesaplanmıştır; iki kaynak sütun da tabloda durur. Bilanço yıl sonu bilançosudur.",
+        "Hisse başına kazanç ve hisse adedi çıkarma ile bulunamadığı için boş bırakılmıştır; özkaynak değişim tablosu çeyreğe bölünemediği için alınmamıştır. Kalem adı iki raporda farklı yazılmışsa o satırın çeyrek rakamı boş kalır.",
+        options.quarter4!.thirdQuarter
+          ? "Parantez içindeki rakamlar eksi değerdir. Kalem adları şirketin kullandığı İngilizce adlarla bırakılmıştır."
+          : "Bu yılın 3. çeyrek raporu bulunamadığı için çeyrek rakamları hesaplanamadı; 12 aylık rakamlar gösteriliyor.",
+      ]
+    : [
+        "Tablolar şirketin SEC'e verdiği rapordan, özetlenmeden ve rakamlara dokunulmadan alınmıştır. Kalem adları şirketin kullandığı İngilizce adlarla bırakılmıştır.",
+        'Parantez içindeki rakamlar eksi değerdir. Yıllık raporda (10-K) gelir tablosu ve nakit akışı yılın tamamını gösterir; son çeyreğin kendi rakamları tablodaki ayrı "son çeyrek" PDF\'indedir.',
+      ];
+  for (const note of notes) {
     for (const line of wrap(note, regular, 8.5, w.width)) {
       draw(w.page, line, MARGIN, w.y, regular, 8.5, MUTED);
       w.y -= 12;
@@ -423,7 +447,7 @@ export async function buildReportPdf(
   }
 
   const heading = `${company.name} · ${label}`;
-  for (const statement of report.statements) drawStatement(w, statement, heading);
+  for (const statement of statements) drawStatement(w, statement, heading);
 
   footer(doc, fonts, `Kaynak: ABD SEC EDGAR, ${report.form} (${report.accession}) · ${pageUrl}`);
   return doc.save();
