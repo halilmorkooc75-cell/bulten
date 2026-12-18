@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { FeedStory } from "@/lib/site/stories";
 import { speechSections } from "@/lib/site/speech";
-import { formatDateTime, formatTime, hostname } from "./format";
+import { formatDateTime, hostname } from "./format";
 import { ListenButton } from "./listen-button";
 
 export function CategoryPills({ story }: { story: Pick<FeedStory, "storyTags"> }) {
@@ -135,11 +135,7 @@ export function AiInsight({ summary, open = false }: { summary: AiSummary; open?
   );
 }
 
-/**
- * `showDate`: günlere ayrılmış akışta yalnız saat yeter; arama ve bülten
- * sayfalarında tarih de gösterilir.
- */
-export function StoryCard({ story, showDate = false }: { story: FeedStory; showDate?: boolean }) {
+export function StoryCard({ story }: { story: FeedStory }) {
   const summary = story.summaries[0];
   if (!summary) return null;
   return (
@@ -166,7 +162,7 @@ export function StoryCard({ story, showDate = false }: { story: FeedStory; showD
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
         {story.publishedAt && (
           <time dateTime={story.publishedAt.toISOString()} className="tabular-nums">
-            {showDate ? formatDateTime(story.publishedAt) : formatTime(story.publishedAt)}
+            {formatDateTime(story.publishedAt)}
           </time>
         )}
         <CategoryPills story={story} />

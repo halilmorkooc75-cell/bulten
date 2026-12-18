@@ -440,7 +440,7 @@ export default async function CompanyPage({
                 ) : (
                   <div className="divide-y divide-gray-200">
                     {found.map((story) => (
-                      <StoryCard key={story.id} story={story} showDate />
+                      <StoryCard key={story.id} story={story} />
                     ))}
                   </div>
                 )}
@@ -536,7 +536,7 @@ export default async function CompanyPage({
           ) : (
             <div className="divide-y divide-gray-100">
               {news.map((story) => (
-                <StoryCard key={story.id} story={story} showDate />
+                <StoryCard key={story.id} story={story} />
               ))}
             </div>
           )}

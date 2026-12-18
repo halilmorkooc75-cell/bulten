@@ -201,7 +201,7 @@ export default async function AccountPage({
               ) : (
                 <div className="divide-y divide-gray-100">
                   {followedNews.map((story) => (
-                    <StoryCard key={story.id} story={story} showDate />
+                    <StoryCard key={story.id} story={story} />
                   ))}
                 </div>
               )}

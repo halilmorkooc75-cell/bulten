@@ -24,6 +24,8 @@ export interface AskAnswer {
   searchSuggestions: string | null;
   model: string;
   answeredAt: string;
+  /** false: Google Arama kullanılamadı, yanıt modelin kendi bilgisinden (güncel olmayabilir). */
+  grounded?: boolean;
 }
 
 /** Boşlukları toplar, kontrol karakterlerini atar; geçersizse null. */
@@ -38,10 +40,12 @@ export function normalizeQuestion(raw: unknown): string | null {
   return q;
 }
 
-export function buildAskPrompt(company: Company, question: string) {
+export function buildAskPrompt(company: Company, question: string, search = true) {
   const system = [
     `Sen Türkçe yayın yapan bir yapay zekâ haber sitesinin araştırma asistanısın. Ziyaretçi ${company.name} şirketinin sayfasında soru soruyor.`,
-    "Google Arama sonuçlarına dayanarak güncel, tarafsız ve doğrulanabilir bir yanıt yaz.",
+    search
+      ? "Google Arama sonuçlarına dayanarak güncel, tarafsız ve doğrulanabilir bir yanıt yaz."
+      : "Şu an internette arama yapamıyorsun; kendi bilgine dayanarak tarafsız bir yanıt yaz ve bilgilerinin hangi tarihe kadar olduğunu yanıtın başında belirt.",
     `Soru açıkça başka bir konudan söz etmiyorsa ${company.name} bağlamında yorumla.`,
     "Yanıt Türkçe, en çok 3 kısa paragraf ya da madde listesi olsun; önemli tarih ve rakamları ver.",
     "Emin olmadığın ya da kaynaklarda bulamadığın bilgiyi uydurma; bulamadığını açıkça söyle.",
@@ -63,7 +67,11 @@ interface Step {
 }
 
 /** Interactions API yanıtından metni, kaynakları ve Arama önerilerini çıkarır. */
-export function parseGroundedAnswer(data: unknown, now = new Date()): AskAnswer | null {
+export function parseGroundedAnswer(
+  data: unknown,
+  now = new Date(),
+  grounded = true,
+): AskAnswer | null {
   const body = (data ?? {}) as { status?: string; model?: string; steps?: Step[] };
   if (body.status && body.status !== "completed") return null;
   const steps = body.steps ?? [];
@@ -103,5 +111,6 @@ export function parseGroundedAnswer(data: unknown, now = new Date()): AskAnswer 
     searchSuggestions: suggestions ?? null,
     model: body.model ?? "gemini",
     answeredAt: now.toISOString(),
+    grounded,
   };
 }

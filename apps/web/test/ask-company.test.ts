@@ -60,6 +60,7 @@ describe("şirket sayfası: yapay zekâya sor", () => {
       searchSuggestions: "<div>öneri</div>",
       model: "gemini-2.5-flash",
       answeredAt: "2026-12-18T12:00:00.000Z",
+      grounded: true,
     });
   });
 
