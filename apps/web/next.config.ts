@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@bulten/config", "@bulten/database", "@bulten/email-templates"],
   // postgres.js sunucu tarafında Node modülü olarak kalsın.
   serverExternalPackages: ["postgres"],
+  // Bilanço PDF'lerinde Türkçe karakterler için gömülen yazı tipleri.
+  outputFileTracingIncludes: {
+    "/sirketler/[slug]/bilanco.pdf": ["./assets/fonts/*.ttf"],
+  },
 };
 
 export default nextConfig;
