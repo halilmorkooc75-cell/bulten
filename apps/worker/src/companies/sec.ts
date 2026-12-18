@@ -1,4 +1,4 @@
-import { and, eq, max, notInArray } from "drizzle-orm";
+import { and, eq, isNotNull, max, notInArray } from "drizzle-orm";
 import { COMPANIES, type Company } from "@bulten/config/companies";
 import { schema, type Database } from "@bulten/database";
 import type { FetchLike } from "../sources/types";
@@ -44,13 +44,17 @@ type Metric =
   | "totalAssets"
   | "totalLiabilities"
   | "equity"
-  | "cash";
+  | "cash"
+  | "epsDiluted";
 
 /**
  * Her kalem için aday XBRL etiketleri, öncelik sırasıyla. Şirketler yıllar
  * içinde etiket değiştirebildiği için (ör. NVIDIA) yıl yıl ilk bulunan alınır.
  */
-const CONCEPTS: Record<Metric, { kind: "duration" | "instant"; tags: string[] }> = {
+const CONCEPTS: Record<
+  Metric,
+  { kind: "duration" | "instant"; tags: string[]; perShare?: boolean }
+> = {
   revenue: {
     kind: "duration",
     tags: [
@@ -87,6 +91,12 @@ const CONCEPTS: Record<Metric, { kind: "duration" | "instant"; tags: string[] }>
   cash: {
     kind: "instant",
     tags: ["us-gaap:CashAndCashEquivalentsAtCarryingValue", "ifrs-full:CashAndCashEquivalents"],
+  },
+  /** Seyreltilmiş hisse başına kâr; F/K oranı bununla hesaplanır. */
+  epsDiluted: {
+    kind: "duration",
+    tags: ["us-gaap:EarningsPerShareDiluted", "ifrs-full:DilutedEarningsLossPerShare"],
+    perShare: true,
   },
 };
 
@@ -168,13 +178,14 @@ export function extractAnnualFinancials(
   if (!currency) return [];
 
   const values = {} as Record<Metric, Map<string, SecFact>>;
-  for (const [metric, { kind, tags }] of Object.entries(CONCEPTS) as [
+  for (const [metric, { kind, tags, perShare }] of Object.entries(CONCEPTS) as [
     Metric,
     (typeof CONCEPTS)[Metric],
   ][]) {
     const merged = new Map<string, SecFact>();
     for (const tag of tags) {
-      for (const [end, fact] of annualValues(facts, tag, kind, currency)) {
+      const unit = perShare ? `${currency}/shares` : currency;
+      for (const [end, fact] of annualValues(facts, tag, kind, unit)) {
         if (!merged.has(end)) merged.set(end, fact);
       }
     }
@@ -202,7 +213,9 @@ export function extractAnnualFinancials(
     } as AnnualFinancials;
     for (const metric of Object.keys(CONCEPTS) as Metric[]) {
       const value = values[metric].get(end)?.val;
-      row[metric] = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : null;
+      const valid = typeof value === "number" && Number.isFinite(value);
+      // Hisse başı kâr kuruşlu kalır; diğer tutarlar tam birime yuvarlanır.
+      row[metric] = !valid ? null : CONCEPTS[metric].perShare ? value : Math.round(value);
     }
     // Bazı şirketler toplam yükümlülüğü ayrıca vermez: varlık - özkaynak.
     if (row.totalLiabilities === null && row.totalAssets !== null && row.equity !== null) {
@@ -250,6 +263,8 @@ export async function refreshCompanyFinancials(
       await db
         .select({ slug: companyFinancials.companySlug, at: max(companyFinancials.fetchedAt) })
         .from(companyFinancials)
+        // Hisse başı kâr sütunu sonradan eklendi; boş olanlar bir kez yeniden çekilsin.
+        .where(isNotNull(companyFinancials.epsDiluted))
         .groupBy(companyFinancials.companySlug)
     ).map((row) => [row.slug, row.at]),
   );

@@ -1025,6 +1025,16 @@ export const COMPANIES: Company[] = [
   },
 ];
 
+/**
+ * TradingView sembolü ("NASDAQ:NVDA"): borsa alanının ilk kelimesi + kod.
+ * Halka açık olmayan ya da kodu olmayan şirkette null.
+ */
+export function tradingViewSymbol(company: Company): string | null {
+  if (company.status !== "public" || !company.ticker || !company.exchange) return null;
+  const exchange = company.exchange.split(/[\s·(]/)[0]!.toUpperCase();
+  return `${exchange}:${company.ticker}`;
+}
+
 const bySlug = new Map(COMPANIES.map((c) => [c.slug, c]));
 
 export function getCompany(slug: string): Company | undefined {

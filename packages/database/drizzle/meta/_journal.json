@@ -57,6 +57,13 @@
       "when": 1797570512539,
       "tag": "0007_company_financials",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797573507833,
+      "tag": "0008_company_eps",
+      "breakpoints": true
     }
   ]
 }

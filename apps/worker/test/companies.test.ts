@@ -49,6 +49,9 @@ const facts: SecCompanyFacts = {
         },
       },
       NetIncomeLoss: { units: { USD: [annual(2023, -5), annual(2024, 12)] } },
+      EarningsPerShareDiluted: {
+        units: { "USD/shares": [annual(2023, -0.05), annual(2024, 2.94)] },
+      },
       Assets: { units: { USD: [fact("2024-12-31", 500), fact("2023-12-31", 400)] } },
       StockholdersEquity: { units: { USD: [fact("2024-12-31", 300)] } },
     },
@@ -68,6 +71,8 @@ describe("SEC bilanço ayrıştırma", () => {
       // Yükümlülük verilmemişse varlık - özkaynak.
       totalLiabilities: 200,
       cash: null,
+      // Hisse başı kâr yuvarlanmaz.
+      epsDiluted: 2.94,
       sourceUrl: "https://www.sec.gov/Archives/edgar/data/123/000012325000010/",
     });
     expect(rows[1]!.netIncome).toBe(-5);
