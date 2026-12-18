@@ -64,7 +64,7 @@ export default async function SearchPage({
       )}
       <div className="divide-y divide-gray-100">
         {results.map((story) => (
-          <StoryCard key={story.id} story={story} showDate />
+          <StoryCard key={story.id} story={story} />
         ))}
       </div>
     </div>
