@@ -166,6 +166,12 @@ export function CompanySearch({
               &quot;{state.question}&quot;
             </span>
           </h3>
+          {state.answer.grounded === false && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              İnternet araması şu an kullanılamadı; bu yanıt yapay zekânın kendi bilgisine dayanıyor
+              ve en son gelişmeleri içermeyebilir.
+            </p>
+          )}
           <AnswerText text={state.answer.text} />
           {state.answer.sources.length > 0 && (
             <div className="text-sm">
@@ -195,9 +201,8 @@ export function CompanySearch({
             />
           )}
           <p className="text-xs text-teal-900">
-            Bu yanıtı yapay zekâ (Google Gemini) internet aramasıyla otomatik üretti; editörlerimiz
-            denetlemedi ve hata içerebilir. Önemli bilgileri kaynaklardan doğrulayın. Yatırım
-            tavsiyesi değildir.
+            Bu yanıtı yapay zekâ (Google Gemini) otomatik üretti; editörlerimiz denetlemedi ve hata
+            içerebilir. Önemli bilgileri kaynaklardan doğrulayın. Yatırım tavsiyesi değildir.
           </p>
         </section>
       )}
