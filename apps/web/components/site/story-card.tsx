@@ -55,6 +55,67 @@ export function SourceLine({ story, size = "sm" }: { story: SourceStory; size?: 
   );
 }
 
+type AiSummary = { aiBrief: string | null; aiOpinion: string | null };
+
+const AI_NOTICE =
+  "Bu bölüm yapay zekâ tarafından otomatik yazılmıştır. Haber değil yorumdur; hata içerebilir ve yatırım tavsiyesi değildir.";
+
+function AiInsightBody({ summary }: { summary: AiSummary }) {
+  return (
+    <div className="space-y-2">
+      {summary.aiBrief && (
+        <p className="text-gray-800">
+          <span className="font-medium">Yapay zekâ ile kısaca: </span>
+          {summary.aiBrief}
+        </p>
+      )}
+      {summary.aiOpinion && (
+        <p className="text-gray-800">
+          <span className="font-medium">Yapay zekâ yorumu: </span>
+          {summary.aiOpinion}
+        </p>
+      )}
+      <p className="text-xs text-gray-500">{AI_NOTICE}</p>
+    </div>
+  );
+}
+
+/**
+ * "Yapay zekâ görüşü" bölümü: haberin yapay zekâ anlatımı ve yorumu. Haber
+ * metninden ayrı, mor çerçeveyle ve açık uyarıyla gösterilir. Kartta kapalı
+ * gelir (akış uzamasın), haber sayfasında açık.
+ */
+export function AiInsight({ summary, open = false }: { summary: AiSummary; open?: boolean }) {
+  if (!summary.aiBrief && !summary.aiOpinion) return null;
+  const heading = (
+    <>
+      <span aria-hidden="true">🤖 </span>Yapay zekâ görüşü
+    </>
+  );
+  if (open) {
+    return (
+      <section
+        aria-label="Yapay zekâ görüşü"
+        className="space-y-2 rounded-lg border border-violet-200 bg-violet-50 p-4"
+      >
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-violet-900">{heading}</h2>
+        <AiInsightBody summary={summary} />
+      </section>
+    );
+  }
+  return (
+    <details className="group rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-semibold text-violet-900 select-none">
+        {heading}
+        <span className="font-normal text-violet-700 group-open:hidden"> · göster</span>
+      </summary>
+      <div className="mt-2">
+        <AiInsightBody summary={summary} />
+      </div>
+    </details>
+  );
+}
+
 /**
  * `showDate`: günlere ayrılmış akışta yalnız saat yeter; arama ve bülten
  * sayfalarında tarih de gösterilir.
@@ -77,6 +138,7 @@ export function StoryCard({ story, showDate = false }: { story: FeedStory; showD
         <span className="font-medium">Neden önemli? </span>
         {summary.whyItMatters}
       </p>
+      <AiInsight summary={summary} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
         {story.publishedAt && (
           <time dateTime={story.publishedAt.toISOString()} className="tabular-nums">

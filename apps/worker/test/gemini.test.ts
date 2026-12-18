@@ -36,6 +36,8 @@ const card = {
   title: "  Örnek model duyuruldu ",
   whatHappened: "Yeni model çıktı.",
   whyItMatters: "Daha ucuz.",
+  aiBrief: " Yeni ve daha ucuz bir model çıktı. ",
+  aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
   categories: ["llm", "llm", "uydurma"],
   importance: 9,
 };
@@ -54,6 +56,8 @@ describe("GeminiSummarizer", () => {
       title: "Örnek model duyuruldu",
       whatHappened: "Yeni model çıktı.",
       whyItMatters: "Daha ucuz.",
+      aiBrief: "Yeni ve daha ucuz bir model çıktı.",
+      aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
       categories: ["llm"],
       importance: 5,
     });
@@ -74,7 +78,8 @@ describe("GeminiSummarizer", () => {
   it("summarizes many stories in one request and matches cards by number", async () => {
     const cards = [
       { ...card, no: 2, title: "İkinci" },
-      { ...card, no: 1, title: "Birinci" },
+      // Yapay zekâ görüşü eksik ya da bozuk gelse de kart yayımlanabilir olmalı.
+      { ...card, no: 1, title: "Birinci", aiBrief: undefined, aiOpinion: 42 },
     ];
     const fetch = fakeFetch(interaction("```json\n" + JSON.stringify({ cards }) + "\n```"));
     const summarizer = new GeminiSummarizer(
@@ -86,6 +91,8 @@ describe("GeminiSummarizer", () => {
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(results.map((r) => r?.output.title ?? null)).toEqual(["Birinci", "İkinci", null]);
+    expect(results[0]!.output).toMatchObject({ aiBrief: null, aiOpinion: null });
+    expect(results[1]!.output.aiOpinion).toBe("Fiyat avantajı rakipleri zorlayabilir.");
     // Kullanım hikâyelere bölünür.
     expect(results[0]!.usage).toEqual({ inputTokens: 300, outputTokens: 100 });
     expect(JSON.parse(fetch.mock.calls[0]![1].body).input).toContain('<hikaye no="3">');

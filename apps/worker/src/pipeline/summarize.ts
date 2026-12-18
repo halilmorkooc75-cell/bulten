@@ -88,6 +88,8 @@ export async function saveSummary(
       title: result.output.title,
       whatHappened: result.output.whatHappened,
       whyItMatters: result.output.whyItMatters,
+      aiBrief: result.output.aiBrief,
+      aiOpinion: result.output.aiOpinion,
       model: result.model,
     };
     const [existing] = await tx
