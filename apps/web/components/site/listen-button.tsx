@@ -1,158 +1,82 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { speechChunks } from "@/lib/site/speech";
+import { useId, useSyncExternalStore } from "react";
+import {
+  cycleRate,
+  formatRate,
+  getServerSpeechState,
+  getSpeechState,
+  speechSupported,
+  stopSpeech,
+  subscribeSpeech,
+  toggleSpeech,
+} from "@/lib/site/speech-player";
 
-type Status = "idle" | "playing" | "paused";
+const noop = () => () => {};
 
-const RATES = [1, 1.25, 1.5, 0.75] as const;
+export function useSpeech() {
+  const supported = useSyncExternalStore(noop, speechSupported, () => false);
+  const state = useSyncExternalStore(subscribeSpeech, getSpeechState, getServerSpeechState);
+  return { supported, state };
+}
 
-/** Aynı anda tek haber okunsun: biri başlayınca diğerleri durur. */
-const rateAt = (i: number) => RATES[i % RATES.length] ?? 1;
-
-const START_EVENT = "bulten:speech-start";
-
-function turkishVoice(): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis.getVoices();
+export function StopButton() {
   return (
-    voices.find((v) => v.lang.toLowerCase() === "tr-tr") ??
-    voices.find((v) => v.lang.toLowerCase().startsWith("tr"))
+    <button
+      type="button"
+      onClick={stopSpeech}
+      className="rounded-full border border-gray-300 bg-white px-3 py-1 text-gray-700 hover:bg-gray-100"
+    >
+      <span aria-hidden="true">■ </span>Durdur
+    </button>
+  );
+}
+
+export function RateButton({ rate }: { rate: number }) {
+  return (
+    <button
+      type="button"
+      onClick={cycleRate}
+      aria-label={`Okuma hızı ${formatRate(rate)}, değiştir`}
+      title="Okuma hızı"
+      className="rounded-full px-2 py-1 tabular-nums text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+    >
+      {formatRate(rate)}
+    </button>
   );
 }
 
 /**
- * "Dinle" düğmesi: haberi tarayıcının ücretsiz sesli okumasıyla (Web Speech
- * API, Türkçe ses) okur. Sunucuya istek atmaz, ücret yoktur. Tarayıcı
- * desteklemiyorsa düğme hiç görünmez.
+ * Bölüm başlığının yanındaki küçük 🔊: yalnız o bölümü (ör. "Neden önemli?")
+ * okur. Okurken ❚❚ olur; tekrar basınca duraklar/sürer.
  */
-export function ListenButton({
-  sections,
-  size = "sm",
-}: {
-  sections: string[];
-  size?: "sm" | "base";
-}) {
-  const [supported, setSupported] = useState(false);
-  const [status, setStatus] = useState<Status>("idle");
-  const [rateIndex, setRateIndex] = useState(0);
-  const runId = useRef(0);
-  const id = useRef(Math.random().toString(36).slice(2));
-
-  useEffect(() => {
-    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-    setSupported(true);
-    // Sesler bazı tarayıcılarda geç yüklenir; listeyi önceden iste.
-    window.speechSynthesis.getVoices();
-
-    const onOtherStart = (e: Event) => {
-      if ((e as CustomEvent<string>).detail !== id.current) {
-        runId.current++;
-        setStatus("idle");
-      }
-    };
-    window.addEventListener(START_EVENT, onOtherStart);
-    return () => {
-      window.removeEventListener(START_EVENT, onOtherStart);
-      if (runId.current > 0) {
-        runId.current++;
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
-
+export function SpeakSection({ text, label }: { text: string; label: string }) {
+  const owner = useId();
+  const { supported, state } = useSpeech();
   if (!supported) return null;
-
-  function speak(rate: number) {
-    const synth = window.speechSynthesis;
-    window.dispatchEvent(new CustomEvent(START_EVENT, { detail: id.current }));
-    synth.cancel();
-    const run = ++runId.current;
-    const chunks = speechChunks(sections);
-    const voice = turkishVoice();
-    chunks.forEach((text, i) => {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "tr-TR";
-      if (voice) u.voice = voice;
-      u.rate = rate;
-      if (i === chunks.length - 1) {
-        u.onend = () => {
-          if (runId.current === run) setStatus("idle");
-        };
-      }
-      u.onerror = (e) => {
-        if (runId.current === run && e.error !== "interrupted" && e.error !== "canceled") {
-          setStatus("idle");
-        }
-      };
-      synth.speak(u);
-    });
-    setStatus("playing");
-  }
-
-  function toggle() {
-    const synth = window.speechSynthesis;
-    if (status === "idle") speak(rateAt(rateIndex));
-    else if (status === "playing") {
-      synth.pause();
-      setStatus("paused");
-    } else {
-      synth.resume();
-      setStatus("playing");
-    }
-  }
-
-  function stop() {
-    runId.current++;
-    window.speechSynthesis.cancel();
-    setStatus("idle");
-  }
-
-  function changeRate() {
-    const next = (rateIndex + 1) % RATES.length;
-    setRateIndex(next);
-    // Hız okuma sırasında değiştirilemiyor; baştan yeni hızla başlatılır.
-    if (status !== "idle") speak(rateAt(next));
-  }
-
-  const text = size === "base" ? "text-sm" : "text-xs";
-  const label = status === "playing" ? "Duraklat" : status === "paused" ? "Devam et" : "Dinle";
-  const icon = status === "playing" ? "❚❚" : "▶";
-
+  const status = state.owner === owner ? state.status : "idle";
   return (
-    <div className={`inline-flex flex-wrap items-center gap-1.5 ${text}`}>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={status === "idle" ? "Haberi sesli dinle" : label}
-        className="inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1 font-medium text-gray-800 hover:bg-gray-100"
-      >
-        <span aria-hidden="true" className="text-[0.7em]">
-          {icon}
-        </span>
-        <span aria-hidden="true">🔊</span>
-        {label}
-      </button>
-      {status !== "idle" && (
-        <button
-          type="button"
-          onClick={stop}
-          className="rounded-full border border-gray-300 bg-white px-3 py-1 text-gray-700 hover:bg-gray-100"
-        >
-          <span aria-hidden="true">■ </span>Durdur
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={changeRate}
-        aria-label={`Okuma hızı ${rateAt(rateIndex)} kat, değiştir`}
-        title="Okuma hızı"
-        className="rounded-full px-2 py-1 tabular-nums text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-      >
-        {rateAt(rateIndex).toString().replace(".", ",")}x
-      </button>
-      <span role="status" className="sr-only">
-        {status === "playing" ? "Okunuyor" : status === "paused" ? "Duraklatıldı" : ""}
-      </span>
-    </div>
+    <button
+      type="button"
+      onClick={(e) => {
+        // Kapalı "Yapay zekâ görüşü" kutusunun açılıp kapanmasını tetiklemesin.
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSpeech(owner, [text]);
+      }}
+      aria-label={
+        status === "playing"
+          ? `${label} okunuyor, duraklat`
+          : status === "paused"
+            ? `${label}: devam et`
+            : `Yalnız "${label}" bölümünü dinle`
+      }
+      title={status === "idle" ? `"${label}" bölümünü dinle` : undefined}
+      className={`inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 align-middle text-xs normal-case tracking-normal hover:bg-gray-200 ${
+        status === "idle" ? "text-gray-500" : "bg-blue-50 text-blue-700"
+      }`}
+    >
+      <span aria-hidden="true">{status === "playing" ? "❚❚" : "🔊"}</span>
+    </button>
   );
 }

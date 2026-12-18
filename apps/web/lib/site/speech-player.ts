@@ -1,0 +1,152 @@
+import { english } from "./english";
+/**
+ * Sitedeki tüm "Dinle" düğmelerinin ortak oynatıcısı. Tarayıcının ücretsiz
+ * konuşma sentezini (Web Speech API, Türkçe ses) kullanır; aynı anda tek metin
+ * okunur. Hangi düğmenin okuttuğu `owner` ile izlenir; hız tüm düğmelerde ortaktır.
+ */
+import {
+  pickEnglishVoice,
+  pickTurkishVoice,
+  remainingChunks,
+  speechChunks,
+  type SpeechPosition,
+} from "./speech";
+
+export type SpeechStatus = "idle" | "playing" | "paused";
+export type SpeechState = { owner: string | null; status: SpeechStatus; rate: number };
+
+export const RATES = [1, 1.25, 1.5, 0.75] as const;
+const RATE_KEY = "bulten:speech-rate";
+
+const IDLE: SpeechState = { owner: null, status: "idle", rate: 1 };
+let state: SpeechState = IDLE;
+let runId = 0;
+/** Okunan parçalar ve varılan yer: hız değişince oradan sürülür. */
+let queue: string[] = [];
+let position: SpeechPosition = { chunk: 0, char: 0 };
+const listeners = new Set<() => void>();
+let rateLoaded = false;
+
+function set(next: Partial<SpeechState>) {
+  state = { ...state, ...next };
+  listeners.forEach((l) => l());
+}
+
+export function speechSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof SpeechSynthesisUtterance !== "undefined"
+  );
+}
+
+export function subscribeSpeech(listener: () => void): () => void {
+  if (!rateLoaded && typeof window !== "undefined") {
+    rateLoaded = true;
+    const saved = Number(window.localStorage?.getItem(RATE_KEY));
+    if ((RATES as readonly number[]).includes(saved)) state = { ...state, rate: saved };
+    // Sesler bazı tarayıcılarda geç yüklenir; listeyi önceden iste.
+    if (speechSupported()) window.speechSynthesis.getVoices();
+  }
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const getSpeechState = () => state;
+export const getServerSpeechState = () => IDLE;
+
+function preferredVoice(): SpeechSynthesisVoice | undefined {
+  return (document.documentElement.lang === "en" ? pickEnglishVoice : pickTurkishVoice)(
+    window.speechSynthesis.getVoices(),
+  );
+}
+
+function play(owner: string, chunks: string[]) {
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const run = ++runId;
+  queue = chunks;
+  position = { chunk: 0, char: 0 };
+  if (chunks.length === 0) {
+    set({ owner: null, status: "idle" });
+    return;
+  }
+  const voice = preferredVoice();
+  const rate = state.rate;
+  chunks.forEach((text, i) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice?.lang ?? (document.documentElement.lang === "en" ? "en-US" : "tr-TR");
+    if (voice) u.voice = voice;
+    u.rate = rate;
+    u.onstart = () => {
+      if (runId === run) position = { chunk: i, char: 0 };
+    };
+    // Kelime kelime ilerleme; her tarayıcı göndermez, o zaman parça başı yeter.
+    u.onboundary = (e) => {
+      if (runId === run) position = { chunk: i, char: e.charIndex };
+    };
+    if (i === chunks.length - 1) {
+      u.onend = () => {
+        if (runId === run) set({ owner: null, status: "idle" });
+      };
+    }
+    u.onerror = (e) => {
+      if (runId === run && e.error !== "interrupted" && e.error !== "canceled") {
+        set({ owner: null, status: "idle" });
+      }
+    };
+    synth.speak(u);
+  });
+  set({ owner, status: "playing" });
+}
+
+/** `owner` düğmesi adına metni baştan okur; başka okuma varsa durur. */
+export function speakSections(owner: string, sections: string[], displayed = false) {
+  if (document.documentElement.lang === "en" && !displayed) {
+    stopSpeech();
+    const id = runId;
+    void Promise.all(sections.map(english))
+      .then((parts) => {
+        if (id === runId) play(owner, speechChunks(parts));
+      })
+      .catch(() => window.dispatchEvent(new Event("translation-error")));
+    return;
+  }
+  play(owner, speechChunks(sections));
+}
+
+/** Aynı düğmeye basılınca: okuyorsa duraklat, duraklatılmışsa sürdür, yoksa başlat. */
+export function toggleSpeech(owner: string, sections: string[]) {
+  if (state.owner === owner && state.status === "playing") {
+    window.speechSynthesis.pause();
+    set({ status: "paused" });
+  } else if (state.owner === owner && state.status === "paused") {
+    window.speechSynthesis.resume();
+    set({ status: "playing" });
+  } else {
+    speakSections(owner, sections);
+  }
+}
+
+export function stopSpeech() {
+  runId++;
+  window.speechSynthesis.cancel();
+  set({ owner: null, status: "idle" });
+}
+
+/** Sıradaki hıza geçer; okuma sürüyorsa okunan cümlenin başından yeni hızla devam eder. */
+export function cycleRate() {
+  const index = (RATES as readonly number[]).indexOf(state.rate);
+  const rate = RATES[(index + 1) % RATES.length] ?? 1;
+  try {
+    window.localStorage.setItem(RATE_KEY, String(rate));
+  } catch {
+    // Gizli sekmede kaydedilemeyebilir; hız yine de bu sayfada geçerli.
+  }
+  set({ rate });
+  if (state.owner && state.status !== "idle") play(state.owner, remainingChunks(queue, position));
+}
+
+export function formatRate(rate: number): string {
+  return `${rate.toString().replace(".", ",")}x`;
+}

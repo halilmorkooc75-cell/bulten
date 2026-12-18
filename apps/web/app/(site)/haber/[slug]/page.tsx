@@ -6,7 +6,7 @@ import { findCompaniesInText } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
 import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
-import { ListenButton } from "@/components/site/listen-button";
+import { SpeakSection } from "@/components/site/listen-button";
 import { ReportStory } from "@/components/site/report-story";
 import {
   AiInsight,
@@ -18,7 +18,7 @@ import {
 import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
-import { speechSections } from "@/lib/site/speech";
+import { speechParts } from "@/lib/site/speech";
 import { getPublicStory } from "@/lib/site/stories";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -49,6 +49,7 @@ export default async function StoryPage({ params }: Params) {
   const story = await getPublicStory(getDb(), (await params).slug);
   const summary = story?.summaries[0];
   if (!story || !summary) notFound();
+  const speech = speechParts(summary);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -83,21 +84,20 @@ export default async function StoryPage({ params }: Params) {
         )}
         {summary.marketMoving && <MarketMovingBadge />}
         <h1 className={`text-3xl font-bold leading-tight tracking-tight ${titleColor(summary)}`}>
-          {summary.title}
+          {summary.title} <SpeakSection text={speech.title} label="Başlık" />
         </h1>
         <CategoryPills story={story} />
         <SourceLine story={story} size="base" />
-        <div>
-          <ListenButton sections={speechSections(summary)} size="base" />
-        </div>
       </header>
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Ne oldu?</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Ne oldu? <SpeakSection text={speech.whatHappened} label="Ne oldu?" />
+        </h2>
         <p className="text-lg text-gray-900">{summary.whatHappened}</p>
       </section>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-          Neden önemli?
+          Neden önemli? <SpeakSection text={speech.whyItMatters} label="Neden önemli?" />
         </h2>
         <p className="text-lg text-gray-900">{summary.whyItMatters}</p>
       </section>

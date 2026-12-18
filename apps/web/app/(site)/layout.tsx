@@ -1,3 +1,5 @@
+import { SiteSpeaker } from "@/components/site/selection-speaker";
+import { LanguageToggle } from "@/components/site/language-toggle";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { brand } from "@bulten/email-templates";
@@ -13,6 +15,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   return (
     <div className="flex min-h-screen flex-col">
       <PageViewTracker />
+      <SiteSpeaker />
       <div aria-hidden="true" className="site-watermark" />
       <header className="border-b border-gray-200">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
@@ -33,7 +36,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
               className="hidden h-[26px] w-auto dark:block"
             />
           </Link>
-          <nav className="flex gap-4 text-sm text-gray-700">
+          <nav className="flex flex-wrap gap-3 text-sm text-gray-700">
             <Link href="/" className="hover:text-gray-950">
               Haberler
             </Link>
@@ -45,6 +48,9 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
             </Link>
             <Link href="/ai-tarihi" className="hover:text-gray-950">
               AI tarihi
+            </Link>
+            <Link href="/takvim" className="hover:text-gray-950">
+              Takvim
             </Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
@@ -67,6 +73,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
               {member ? "Hesabım" : "Giriş yap"}
             </Link>
             <ThemeToggle />
+            <LanguageToggle />
           </div>
         </div>
       </header>
