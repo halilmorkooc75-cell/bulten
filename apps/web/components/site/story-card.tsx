@@ -82,7 +82,7 @@ function AiInsightBody({ summary }: { summary: AiSummary }) {
 
 /**
  * "Yapay zekâ görüşü" bölümü: haberin yapay zekâ anlatımı ve yorumu. Haber
- * metninden ayrı, mor çerçeveyle ve açık uyarıyla gösterilir. Kartta kapalı
+ * metninden ayrı, turkuaz çerçeveyle ve açık uyarıyla gösterilir. Kartta kapalı
  * gelir (akış uzamasın), haber sayfasında açık.
  */
 export function AiInsight({ summary, open = false }: { summary: AiSummary; open?: boolean }) {
@@ -96,18 +96,18 @@ export function AiInsight({ summary, open = false }: { summary: AiSummary; open?
     return (
       <section
         aria-label="Yapay zekâ görüşü"
-        className="space-y-2 rounded-lg border border-violet-200 bg-violet-50 p-4"
+        className="space-y-2 rounded-lg border border-teal-300 bg-teal-50 p-4"
       >
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-violet-900">{heading}</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-teal-900">{heading}</h2>
         <AiInsightBody summary={summary} />
       </section>
     );
   }
   return (
-    <details className="group rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm">
-      <summary className="cursor-pointer font-semibold text-violet-900 select-none">
+    <details className="group rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-semibold text-teal-900 select-none">
         {heading}
-        <span className="font-normal text-violet-700 group-open:hidden"> · göster</span>
+        <span className="font-normal text-teal-700 group-open:hidden"> · göster</span>
       </summary>
       <div className="mt-2">
         <AiInsightBody summary={summary} />
