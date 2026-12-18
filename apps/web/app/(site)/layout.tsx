@@ -38,6 +38,9 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
             <Link href="/sirketler" className="hover:text-gray-950">
               AI şirketleri
             </Link>
+            <Link href="/ai-tarihi" className="hover:text-gray-950">
+              AI tarihi
+            </Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <form action="/ara" role="search">
