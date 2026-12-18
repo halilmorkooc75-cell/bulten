@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DatabaseConnection } from "@bulten/database";
 import { createManualStory } from "@/lib/admin/stories";
-import { fiscalYearLabel, formatMoney, getCompanyFinancials } from "@/lib/site/companies";
+import {
+  fiscalYearLabel,
+  formatMoney,
+  getCompanyFinancials,
+  isCalendarYear,
+  nominalPeriodEnd,
+  periodMonthLabel,
+  reportLabel,
+} from "@/lib/site/companies";
 import { listFeed, listStoriesMentioning } from "@/lib/site/stories";
 import { connectTestDatabase, databaseUrl } from "./helpers";
 
@@ -18,6 +26,26 @@ describe("şirket sayfası yardımcıları", () => {
   it("takvim yılıyla bitmeyen mali yıla ayı ekler", () => {
     expect(fiscalYearLabel({ fiscalYear: 2025, periodEnd: "2025-12-31" })).toBe("2025");
     expect(fiscalYearLabel({ fiscalYear: 2026, periodEnd: "2026-01-25" })).toMatch(/^2026 \(Oca/);
+  });
+
+  it("52/53 haftalık yıllarda ay başına taşan çeyreği önceki aya yazar", () => {
+    // NVIDIA 2023 mali yılı 1. çeyrek 1 Mayıs 2022'de bitti: Nisan çeyreği.
+    expect(nominalPeriodEnd("2022-05-01")).toBe("2022-04-30");
+    expect(periodMonthLabel("2022-05-01")).toMatch(/^Nis/);
+    // Broadcom 2024 mali yılı 3 Kasım 2024'te bitti: Ekim.
+    expect(periodMonthLabel("2024-11-03")).toMatch(/^Eki 2024/);
+    // Intel/AMD 1 Nisan 2023: Mart çeyreği, takvim yılı sayılır.
+    expect(periodMonthLabel("2023-04-01")).toMatch(/^Mar 2023/);
+    expect(isCalendarYear({ fiscalYear: 2023, fiscalQuarter: 1, periodEnd: "2023-04-01" })).toBe(
+      true,
+    );
+    expect(
+      reportLabel({ fiscalYear: 2023, fiscalQuarter: 1, periodEnd: "2023-04-01", form: "10-Q" }),
+    ).toBe("2023 1. çeyrek");
+    // Ay sonunda biten dönemler değişmez.
+    expect(nominalPeriodEnd("2026-03-31")).toBe("2026-03-31");
+    expect(nominalPeriodEnd("2026-01-25")).toBe("2026-01-25");
+    expect(fiscalYearLabel({ fiscalYear: 2024, periodEnd: "2024-11-03" })).toMatch(/^2024 \(Eki/);
   });
 });
 

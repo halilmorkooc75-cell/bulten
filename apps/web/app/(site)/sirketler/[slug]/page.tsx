@@ -17,6 +17,7 @@ import {
   getCompanyFinancials,
   isCalendarYear,
   listCompanyReports,
+  periodMonthLabel,
   reportLabel,
   type CompanyFinancialRow,
   type CompanyReportRow,
@@ -174,12 +175,6 @@ function Financials({ rows }: { rows: CompanyFinancialRow[] }) {
   );
 }
 
-const MONTH = new Intl.DateTimeFormat("tr-TR", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 function ReportCell({ slug, report }: { slug: string; report: CompanyReportRow }) {
   return (
     <div className="space-y-0.5">
@@ -193,7 +188,10 @@ function ReportCell({ slug, report }: { slug: string; report: CompanyReportRow }
         <span aria-hidden>⬇</span> PDF
       </a>
       <div className="text-xs text-gray-500">
-        {MONTH.format(new Date(`${report.periodEnd}T00:00:00Z`))} ·{" "}
+        <span title={`Dönem sonu: ${formatLongDate(new Date(`${report.periodEnd}T00:00:00Z`))}`}>
+          {periodMonthLabel(report.periodEnd)}
+        </span>{" "}
+        ·{" "}
         <a
           href={report.documentUrl}
           target="_blank"
