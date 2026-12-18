@@ -21,6 +21,40 @@ export function CategoryPills({ story }: { story: Pick<FeedStory, "storyTags"> }
   );
 }
 
+type SourceStory = Pick<FeedStory, "primaryUrl"> & {
+  rawItems: { url: string; source: { name: string; type: string } }[];
+};
+
+/** Kartın ana linkinin kaynağının adı; elle eklenen haberde alan adı. */
+export function primarySourceName(story: SourceStory): string {
+  const host = hostname(story.primaryUrl);
+  const item = story.rawItems.find((i) => i.url === story.primaryUrl) ?? story.rawItems[0];
+  if (!item || item.source.type === "manual") return host;
+  return item.source.name;
+}
+
+/** Belirgin "Kaynak: ..." satırı; haberin alındığı yere gider. */
+export function SourceLine({ story, size = "sm" }: { story: SourceStory; size?: "sm" | "base" }) {
+  const host = hostname(story.primaryUrl);
+  const name = primarySourceName(story);
+  return (
+    <p
+      className={`inline-flex flex-wrap items-baseline gap-x-1.5 rounded-md bg-blue-50 px-2.5 py-1 text-blue-900 ${size === "base" ? "text-base" : "text-sm"}`}
+    >
+      <span className="font-semibold">Kaynak:</span>
+      <a
+        href={story.primaryUrl}
+        target="_blank"
+        rel="noopener"
+        className="font-medium text-blue-700 underline underline-offset-2 hover:no-underline"
+      >
+        {name}
+        {name !== host && <span className="font-normal"> ({host})</span>} ↗
+      </a>
+    </p>
+  );
+}
+
 /**
  * `showDate`: günlere ayrılmış akışta yalnız saat yeter; arama ve bülten
  * sayfalarında tarih de gösterilir.
@@ -50,11 +84,13 @@ export function StoryCard({ story, showDate = false }: { story: FeedStory; showD
           </time>
         )}
         <CategoryPills story={story} />
-        <a href={story.primaryUrl} target="_blank" rel="noopener" className="hover:underline">
-          {hostname(story.primaryUrl)} ↗
-        </a>
-        {story.sourceCount > 1 && <span>{story.sourceCount} kaynak</span>}
+        {story.sourceCount > 1 && (
+          <Link href={`/haber/${story.slug}`} className="hover:underline">
+            {story.sourceCount} kaynak
+          </Link>
+        )}
       </div>
+      <SourceLine story={story} />
     </article>
   );
 }

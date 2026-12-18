@@ -12,6 +12,8 @@ export interface IssueEmailStory {
   url: string;
   /** Özgün kaynağın adresi. */
   sourceUrl: string;
+  /** Kaynağın adı (ör. "TechCrunch AI"); yoksa alan adı gösterilir. */
+  sourceName?: string;
 }
 
 export interface WeeklyIssueEmailProps {
@@ -71,9 +73,26 @@ export function StoryBlock({ story, first }: { story: IssueEmailStory; first: bo
       >
         <strong>Neden önemli?</strong> {story.whyItMatters}
       </Text>
-      <Text style={{ fontSize: 13, margin: "0 0 16px" }}>
-        <Link href={story.sourceUrl} style={{ color: brand.colors.accent }}>
-          Kaynak: {host(story.sourceUrl)} →
+      <Text
+        style={{
+          backgroundColor: "#eff6ff",
+          borderRadius: 6,
+          color: brand.colors.text,
+          fontSize: 14,
+          lineHeight: "20px",
+          margin: "0 0 16px",
+          padding: "6px 10px",
+        }}
+      >
+        <strong>Kaynak:</strong>{" "}
+        <Link
+          href={story.sourceUrl}
+          style={{ color: brand.colors.accent, fontWeight: 600, textDecoration: "underline" }}
+        >
+          {story.sourceName && story.sourceName !== host(story.sourceUrl)
+            ? `${story.sourceName} (${host(story.sourceUrl)})`
+            : host(story.sourceUrl)}{" "}
+          →
         </Link>
       </Text>
     </Section>

@@ -8,6 +8,7 @@ import {
 } from "@bulten/email-templates";
 import { schema, type Database } from "@bulten/database";
 import { PermanentSendError, type Mailer, type OutgoingEmail } from "../email/mailer";
+import { primarySourceNames } from "./source-names";
 
 const { issueDeliveries, issueItems, issues, stories, storySummaries, subscribers } = schema;
 
@@ -53,6 +54,10 @@ export async function renderIssue(
   });
   if (!issue) return null;
 
+  const sourceNames = await primarySourceNames(
+    db,
+    issue.items.map(({ story }) => story),
+  );
   const cards: IssueEmailStory[] = issue.items.flatMap(({ story }) => {
     const summary = story.summaries[0];
     if (!summary) return [];
@@ -63,6 +68,7 @@ export async function renderIssue(
         whyItMatters: summary.whyItMatters,
         url: url(siteUrl, `/haber/${story.slug}`),
         sourceUrl: story.primaryUrl,
+        sourceName: sourceNames.get(story.id),
       },
     ];
   });

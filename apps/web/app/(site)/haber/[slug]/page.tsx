@@ -7,7 +7,7 @@ import { brand } from "@bulten/email-templates";
 import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { ReportStory } from "@/components/site/report-story";
-import { CategoryPills } from "@/components/site/story-card";
+import { CategoryPills, SourceLine } from "@/components/site/story-card";
 import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
@@ -77,6 +77,7 @@ export default async function StoryPage({ params }: Params) {
           {summary.title}
         </h1>
         <CategoryPills story={story} />
+        <SourceLine story={story} size="base" />
       </header>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Ne oldu?</h2>
@@ -89,7 +90,9 @@ export default async function StoryPage({ params }: Params) {
         <p className="text-lg text-gray-900">{summary.whyItMatters}</p>
       </section>
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Kaynaklar</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {story.rawItems.length > 1 ? "Kaynaklar" : "Kaynak"}
+        </h2>
         <ul className="space-y-2">
           {story.rawItems.map((item) => (
             <li key={item.id} className="text-sm">
@@ -109,8 +112,7 @@ export default async function StoryPage({ params }: Params) {
           ))}
         </ul>
         <p className="text-xs text-gray-500">
-          Bu sayfadaki özet {brand.name} editörlerince hazırlanmıştır; ayrıntılar için özgün kaynağı
-          okuyun.
+          Bu özet yukarıdaki kaynaklardan derlenmiştir; haberin tamamı için özgün kaynağı okuyun.
         </p>
         <ReportStory storyId={story.id} />
       </section>
