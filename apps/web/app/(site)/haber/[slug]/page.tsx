@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { findCompaniesInText } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
+import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { CategoryPills } from "@/components/site/story-card";
 import { SubscribeForm } from "@/components/site/subscribe-form";
@@ -51,8 +53,14 @@ export default async function StoryPage({ params }: Params) {
     publisher: { "@type": "Organization", name: brand.name },
   };
 
-  return (
-    <article className="space-y-8">
+  // Haberde anılan şirketler: sağda Wikipedia tarzı şirket kartı.
+  const companies = findCompaniesInText(
+    { title: summary.title, body: `${summary.whatHappened} ${summary.whyItMatters}` },
+    2,
+  );
+
+  const article = (
+    <article className="min-w-0 space-y-8">
       <script
         type="application/ld+json"
         // JSON içinde "<" kaçırılır; metin script etiketini kapatamaz.
@@ -114,5 +122,19 @@ export default async function StoryPage({ params }: Params) {
         ← Tüm haberler
       </Link>
     </article>
+  );
+
+  if (companies.length === 0) return article;
+  return (
+    <div className="page-wide grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {article}
+      <aside aria-label="Haberde geçen şirketler" className="space-y-4">
+        <div className="space-y-4 lg:sticky lg:top-6">
+          {companies.map((company) => (
+            <CompanyInfobox key={company.slug} company={company} linkToProfile />
+          ))}
+        </div>
+      </aside>
+    </div>
   );
 }

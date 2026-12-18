@@ -65,3 +65,13 @@
 .dark .site-watermark {
   opacity: 0.09;
 }
+
+/*
+ * İçerik sütunu: sayfalar okunaklı genişlikte (48rem) ortalanır. Şirket kartlı
+ * haber sayfası ve şirket sayfaları gibi geniş düzenler .page-wide ile tüm
+ * genişliği (max-w-5xl) kullanır.
+ */
+.site-main > :not(.page-wide) {
+  max-width: 48rem;
+  margin-inline: auto;
+}

@@ -10,7 +10,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
     <div className="flex min-h-screen flex-col">
       <div aria-hidden="true" className="site-watermark" />
       <header className="border-b border-gray-200">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
           <Link href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
             <img src="/logo-ikon.svg" alt="" width={32} height={32} className="h-8 w-8" />
             {brand.name}
@@ -21,6 +21,9 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
             </Link>
             <Link href="/bultenler" className="hover:text-gray-950">
               Bülten arşivi
+            </Link>
+            <Link href="/sirketler" className="hover:text-gray-950">
+              AI şirketleri
             </Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
@@ -46,9 +49,9 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">{children}</main>
+      <main className="site-main mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
       <footer className="border-t border-gray-200">
-        <div className="mx-auto flex max-w-3xl flex-wrap gap-x-6 gap-y-2 px-6 py-6 text-sm text-gray-500">
+        <div className="mx-auto flex max-w-5xl flex-wrap gap-x-6 gap-y-2 px-6 py-6 text-sm text-gray-500">
           <span>
             © {new Date().getFullYear()} {brand.name}
           </span>
