@@ -139,3 +139,33 @@ export async function listSitemapStories(db: Database) {
     .orderBy(desc(stories.publishedAt))
     .limit(10_000);
 }
+
+/**
+ * Şirketi anan son yayınlanmış haberler. Takma adlar Postgres düzenli
+ * ifadesiyle tam kelime (\m ... \M) olarak başlıkta ve özette aranır.
+ */
+export async function listStoriesMentioning(db: Database, aliases: string[], limit = 8) {
+  if (aliases.length === 0) return [];
+  const escaped = aliases.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = `\\m(${escaped.join("|")})\\M`;
+  const matches = await db
+    .select({ id: stories.id })
+    .from(storySummaries)
+    .innerJoin(stories, eq(storySummaries.storyId, stories.id))
+    .where(
+      and(
+        isPublic,
+        eq(storySummaries.lang, "tr"),
+        sql`(${storySummaries.title} ~ ${pattern} or ${storySummaries.whatHappened} ~ ${pattern})`,
+      ),
+    )
+    .orderBy(desc(stories.publishedAt))
+    .limit(limit);
+  if (matches.length === 0) return [];
+  const ids = matches.map((m) => m.id);
+  const rows = await db.query.stories.findMany({
+    where: inArray(stories.id, ids),
+    with: cardRelations,
+  });
+  return ids.flatMap((id) => rows.filter((row) => row.id === id));
+}

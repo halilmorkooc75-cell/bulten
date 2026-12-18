@@ -8,7 +8,8 @@
     "./email": "./src/email.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./queues": "./src/queues.ts",
-    "./topics": "./src/topics.ts"
+    "./topics": "./src/topics.ts",
+    "./companies": "./src/companies.ts"
   },
   "scripts": {
     "lint": "eslint .",

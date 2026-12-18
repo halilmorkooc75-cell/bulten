@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { COMPANIES } from "@bulten/config/companies";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
 import { listPublicCategories, listSentIssues, listSitemapStories } from "@/lib/site/stories";
@@ -15,6 +16,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: siteUrl("/"), changeFrequency: "hourly", priority: 1 },
     { url: siteUrl("/bultenler"), changeFrequency: "weekly" },
+    { url: siteUrl("/sirketler"), changeFrequency: "weekly" },
+    ...COMPANIES.map((company) => ({
+      url: siteUrl(`/sirketler/${company.slug}`),
+      changeFrequency: "weekly" as const,
+    })),
     ...categories.map((tag) => ({
       url: siteUrl(`/kategori/${tag.slug}`),
       changeFrequency: "daily" as const,

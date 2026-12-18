@@ -10,6 +10,7 @@ import {
 import { createDatabase, schema } from "@bulten/database";
 import { createAiProvider } from "./ai/provider";
 import { emailTransport } from "@bulten/config/email";
+import { refreshCompanyFinancials } from "./companies/sec";
 import { createMailer, type Mailer } from "./email/mailer";
 import { env } from "./env";
 import { fetchSource, SUMMARIZE_DELAY_MS } from "./jobs/ingest";
@@ -213,6 +214,15 @@ async function sendInstant() {
   );
 }
 
+/** Halka açık AI şirketlerinin yıllık bilançoları (SEC); haftada bir yenilenir. */
+async function companyFinancials() {
+  const report = await refreshCompanyFinancials(db);
+  console.log(
+    `[companies] ${report.refreshed.length} şirketin bilançosu yenilendi, ${report.skipped} güncel` +
+      (report.failed.length ? `, başarısız: ${report.failed.join(", ")}` : ""),
+  );
+}
+
 try {
   await db.execute(sql`select 1`);
   await step("panel işleri", panelJobs);
@@ -220,6 +230,7 @@ try {
   await step("toplama", ingest);
   await step("özetleme", summarize);
   await step("anlık e-postalar", sendInstant);
+  await step("şirket bilançoları", companyFinancials);
 } finally {
   await closeDb();
   console.log(`[run-once] bitti (${Math.round((Date.now() - started) / 1000)} sn)`);
