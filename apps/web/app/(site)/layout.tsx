@@ -1,3 +1,4 @@
+import { NetworkIntro } from "@/components/site/network-intro";
 import { BrandIcon } from "@/components/site/brand-icon";
 import { SiteSpeaker } from "@/components/site/selection-speaker";
 import { LanguageToggle } from "@/components/site/language-toggle";
@@ -30,6 +31,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
 header nav a:hover{text-decoration:underline;text-underline-offset:5px}
 ::selection{background:#9CE9DB;color:#122E34}
 `}</style>
+      <NetworkIntro />
       <PageViewTracker />
       <SiteSpeaker />
       <div aria-hidden="true" className="site-watermark" />
