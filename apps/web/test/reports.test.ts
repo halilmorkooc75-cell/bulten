@@ -9,6 +9,7 @@ import {
   isReportReason,
   listReportedStories,
   openReportCount,
+  reportNoticeFor,
   REPORTS_PER_HOUR,
   resolveStoryReports,
 } from "@/lib/reports";
@@ -108,6 +109,22 @@ describe.skipIf(!databaseUrl)("haber şikayetleri", () => {
     });
     expect(story?.status).toBe("approved");
     expect(story?.publishedAt).not.toBeNull();
+  });
+
+  it("yöneticilere yalnız haberin ilk bekleyen şikayetinde e-posta bilgisi verir", async () => {
+    await conn.db
+      .insert(schema.adminUsers)
+      .values({ email: "sikayet-editor@example.com" })
+      .onConflictDoNothing();
+    const storyId = await newStory();
+    await createStoryReport(conn.db, { storyId, reason: "wrong", ipHash: hashIp(`a-${storyId}`) });
+    const notice = await reportNoticeFor(conn.db, storyId, "wrong", " Tarih yanlış ");
+    expect(notice?.storyTitle).toMatch(/^Şikayet deneme haberi/);
+    expect(notice?.note).toBe("Tarih yanlış");
+    expect(notice?.recipients).toContain("sikayet-editor@example.com");
+
+    await createStoryReport(conn.db, { storyId, reason: "spam", ipHash: hashIp(`b-${storyId}`) });
+    expect(await reportNoticeFor(conn.db, storyId, "spam", "")).toBeNull();
   });
 
   it("aynı kişiden saatte sınırdan fazla şikayet almaz", async () => {

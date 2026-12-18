@@ -127,3 +127,32 @@ export async function sendPasswordReset(to: string, link: string): Promise<void>
     text: `${brand.name} hesabınız için yeni şifre belirlemek üzere bu bağlantıyı açın (1 saat geçerli):\n\n${link}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.`,
   });
 }
+
+/** Yeni haber şikayeti: yöneticilere kısa bilgi ve panel bağlantısı. */
+export async function sendReportNotice(
+  to: string,
+  notice: { storyTitle: string; storyUrl: string; reason: string; note: string | null },
+  panelLink: string,
+): Promise<void> {
+  const lines = [
+    `Bir ziyaretçi bu haberi şikayet etti:`,
+    ``,
+    notice.storyTitle,
+    notice.storyUrl,
+    ``,
+    `Neden: ${notice.reason}`,
+    ...(notice.note ? [`Açıklama: ${notice.note}`] : []),
+    ``,
+    `İncelemek, haberi yayından kaldırmak ya da şikayeti kapatmak için:`,
+    panelLink,
+    ``,
+    `Aynı habere gelen sonraki şikayetler için ayrı e-posta gönderilmez; hepsi panelde görünür.`,
+  ];
+  await send({
+    to,
+    link: panelLink,
+    tag: "sikayet",
+    subject: `Şikayet: ${notice.storyTitle}`.slice(0, 150),
+    text: lines.join("\n"),
+  });
+}

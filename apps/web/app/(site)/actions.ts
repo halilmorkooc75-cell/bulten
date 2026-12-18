@@ -1,10 +1,16 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getCurrentMember, endMemberSession, startMemberSession } from "@/lib/auth/member-session";
-import { sendMemberVerification, sendPasswordReset, subscriptionsOpen } from "@/lib/mail";
+import {
+  sendMemberVerification,
+  sendPasswordReset,
+  sendReportNotice,
+  subscriptionsOpen,
+} from "@/lib/mail";
 import {
   activateMembership,
   cancelMembership,
@@ -16,11 +22,20 @@ import {
   setCompanyFollow,
 } from "@/lib/members";
 import { getCompany } from "@bulten/config/companies";
+import { parseEnv } from "@bulten/config/env";
 import { passwordProblem } from "@/lib/password-rules";
 import { clientIp, siteUrl } from "@/lib/site/request";
 import { parseKeywords } from "@bulten/config/topics";
 import { listPublicCategories } from "@/lib/site/stories";
-import { createStoryReport, hashIp, isReportReason, REPORT_NOTE_MAX } from "@/lib/reports";
+import {
+  createStoryReport,
+  hashIp,
+  isReportReason,
+  REPORT_NOTE_MAX,
+  REPORT_REASONS,
+  reportNoticeFor,
+  type ReportReason,
+} from "@/lib/reports";
 import {
   confirmSubscription,
   normalizeEmail,
@@ -277,9 +292,35 @@ export async function reportStoryAction(_prev: FormState, formData: FormData): P
     if (result === "limit") {
       return { error: "Kısa sürede çok fazla şikayet gönderdiniz. Biraz sonra tekrar deneyin." };
     }
+    // Yöneticilere e-posta yanıttan sonra gider; ziyaretçi beklemez, hata formu bozmaz.
+    after(() => notifyAdminsOfReport(storyId.data, reason, note));
     return { sent: true };
   } catch (error) {
     console.error("[sikayet] kaydedilemedi", error);
     return { error: "Şikayetiniz şu an kaydedilemedi. Birkaç dakika sonra tekrar deneyin." };
+  }
+}
+
+async function notifyAdminsOfReport(storyId: string, reason: ReportReason, note: string) {
+  try {
+    const notice = await reportNoticeFor(getDb(), storyId, reason, note);
+    if (!notice) return;
+    const { GMAIL_USER } = parseEnv(["GMAIL_USER"]);
+    const recipients =
+      notice.recipients.length > 0 ? notice.recipients : GMAIL_USER ? [GMAIL_USER] : [];
+    for (const to of recipients) {
+      await sendReportNotice(
+        to,
+        {
+          storyTitle: notice.storyTitle,
+          storyUrl: siteUrl(`/haber/${notice.storySlug}`),
+          reason: REPORT_REASONS[notice.reason],
+          note: notice.note,
+        },
+        siteUrl("/admin/sikayetler"),
+      );
+    }
+  } catch (error) {
+    console.error("[sikayet] yönetici e-postası gönderilemedi", error);
   }
 }

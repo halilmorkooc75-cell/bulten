@@ -83,6 +83,48 @@ export async function createStoryReport(
   return "ok";
 }
 
+export interface ReportNotice {
+  storyTitle: string;
+  storySlug: string;
+  reason: ReportReason;
+  note: string | null;
+  recipients: string[];
+}
+
+/**
+ * Yöneticilere gidecek e-postanın bilgileri. Gelen kutusu dolmasın diye yalnız
+ * bir haberin İLK bekleyen şikayetinde döner; sonrakiler yalnız panelde görünür.
+ */
+export async function reportNoticeFor(
+  db: Database,
+  storyId: string,
+  reason: ReportReason,
+  note: string | null,
+): Promise<ReportNotice | null> {
+  const [open] = await db
+    .select({ n: count() })
+    .from(storyReports)
+    .where(and(eq(storyReports.storyId, storyId), eq(storyReports.status, "open")));
+  if ((open?.n ?? 0) !== 1) return null;
+
+  const [story, admins] = await Promise.all([
+    db.query.stories.findFirst({
+      where: eq(stories.id, storyId),
+      columns: { slug: true },
+      with: { summaries: { where: eq(storySummaries.lang, "tr"), columns: { title: true } } },
+    }),
+    db.query.adminUsers.findMany({ columns: { email: true } }),
+  ]);
+  if (!story) return null;
+  return {
+    storyTitle: story.summaries[0]?.title ?? story.slug,
+    storySlug: story.slug,
+    reason,
+    note: note?.trim() || null,
+    recipients: admins.map((a) => a.email),
+  };
+}
+
 /** Admin menüsündeki rozet: bekleyen şikayet sayısı. */
 export async function openReportCount(db: Database): Promise<number> {
   const [row] = await db
