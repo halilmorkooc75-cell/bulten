@@ -132,7 +132,7 @@ export async function verifySignupAction(formData: FormData): Promise<void> {
   redirect("/hesabim?durum=hosgeldin");
 }
 
-/** Şifremi unuttum: kayıtlıysa yenileme bağlantısı gider; cevap her durumda aynı. */
+/** Şifremi unuttum: adrese şifre belirleme bağlantısı gider (eski aboneler de şifre koyabilsin). */
 export async function forgotPasswordAction(
   _prev: FormState,
   formData: FormData,
