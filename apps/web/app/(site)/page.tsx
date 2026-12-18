@@ -40,9 +40,12 @@ export default async function HomePage({
           )}
         </section>
       )}
-      <div className="space-y-3">
+      <div>
         <CategoryNav categories={categories} companyActive={Boolean(company)} />
-        <CompanyNav active={company?.slug} />
+        {/* Konular ile şirketleri ince bir çizgi ayırır. */}
+        <div className="mt-4 border-t border-gray-200 pt-4">
+          <CompanyNav active={company?.slug} />
+        </div>
       </div>
       {company && (
         <p className="text-sm text-gray-600">
