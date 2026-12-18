@@ -51,6 +51,15 @@ function selectionSpot(): Spot | null {
  */
 export function SelectionSpeaker() {
   const { supported, state, en } = useSpeech();
+  const [fallback, setFallback] = useState(false);
+  useEffect(() => {
+    const warn = () => setFallback(true);
+    window.addEventListener("bulten-voice-fallback", warn);
+    return () => window.removeEventListener("bulten-voice-fallback", warn);
+  }, []);
+  useEffect(() => {
+    if (!state.owner) setFallback(false);
+  }, [state.owner]);
   const [spot, setSpot] = useState<Spot | null>(null);
 
   useEffect(() => {
@@ -72,7 +81,7 @@ export function SelectionSpeaker() {
   }, [supported]);
 
   if (!supported) return null;
-  const reading = state.owner !== null && state.status !== "idle";
+  const reading = state.owner !== null;
   const selected = state.owner === OWNER;
 
   return (
@@ -104,10 +113,22 @@ export function SelectionSpeaker() {
         >
           <span className="px-2 text-gray-600">
             <span aria-hidden="true">🔊 </span>
-            {selected ? "Seçilen metin" : "Bölüm"}
+            {state.status === "idle"
+              ? en
+                ? "Preparing voice…"
+                : "Ses hazırlanıyor…"
+              : fallback
+                ? en
+                  ? "Device voice"
+                  : "Cihaz sesi"
+                : selected
+                  ? "Seçilen metin"
+                  : "Bölüm"}
           </span>
           <button
             type="button"
+            disabled={state.status === "idle"}
+            hidden={state.status === "idle"}
             onClick={() => toggleSpeech(state.owner!, [])}
             className="rounded-full border border-gray-300 bg-white px-3 py-1 font-medium text-gray-800 hover:bg-gray-100"
           >
@@ -145,7 +166,8 @@ function VoicePicker({ lang }: { lang: string }) {
           chooseVoice(lang, e.target.value);
         }}
       >
-        <option value="">{en ? "Automatic" : "Otomatik"}</option>
+        <option value="">{en ? "LJ · Female" : "İlkiz · Kadın"}</option>
+        <option value="device">{en ? "Device default" : "Cihaz sesi"}</option>
         {voices.map((v, i) => (
           <option key={i} value={voiceKey(v)}>
             {v.name} · {v.lang}

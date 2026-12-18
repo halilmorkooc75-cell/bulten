@@ -117,3 +117,9 @@ it("doğal kadın sesine öncelik verir", () => {
     ])?.name,
   ).toBe("Jenny Neural");
 });
+
+it("haberlerde teknolojik adları ve kısaltmaları seslendirir", () => {
+  expect(narration("GitHub ve AWS", false)).toBe("Git Hab ve Ey Dabılyu Es");
+  expect(narration("ChatGPT-5.5 by OpenAI", true)).toBe("Chat G P T 5.5 by Open A I");
+  expect(narration("Bilgi işlem", false)).toBe("Bilgi işlem");
+});

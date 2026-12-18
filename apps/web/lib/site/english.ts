@@ -80,6 +80,10 @@ const labels: Record<string, string> = {
   "Neden önemli?": "Why it matters",
   "Yapay zekâ görüşü": "AI perspective",
   Kaynak: "Source",
+  "❚❚ Duraklat": "❚❚ Pause",
+  "▶ Devam et": "▶ Resume",
+  "Cihaz sesi": "Device voice",
+  "Ses hazırlanıyor…": "Preparing voice…",
   Kaynaklar: "Sources",
   "Yapay zekâ dünyasında bu hafta neler oldu": "This week in AI",
   "Yapay zekâ dünyasındaki önemli gelişmeler, editör seçkisiyle her gün burada; haftanın özeti her hafta e-postanızda. Her haber için iki soru: Ne oldu? Neden önemli?":
@@ -140,6 +144,7 @@ const months = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Eki
 );
 const days = "Pazartesi Salı Çarşamba Perşembe Cuma Cumartesi Pazar".split(" ");
 export function instantEnglish(key: string) {
+  if (key.startsWith("Abonesiniz:")) return "Subscribed. Click to change your email preferences.";
   const known = cache.get(key);
   if (known) return known;
   const m = key.match(/^(\d{1,2}) (\S+) (\S+)(.*)$/u);

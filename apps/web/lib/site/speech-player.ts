@@ -1,3 +1,4 @@
+import { cancelAudio, pauseAudio, readAudio, resetVoice, audioRate } from "./neural";
 import { english } from "./english";
 /**
  * Sitedeki tüm "Dinle" düğmelerinin ortak oynatıcısı. Tarayıcının ücretsiz
@@ -22,6 +23,7 @@ const RATE_KEY = "bulten:speech-rate";
 const IDLE: SpeechState = { owner: null, status: "idle", rate: 1 };
 let state: SpeechState = IDLE;
 let runId = 0;
+let neural = false;
 /** Okunan parçalar ve varılan yer: hız değişince oradan sürülür. */
 let queue: string[] = [];
 let position: SpeechPosition = { chunk: 0, char: 0 };
@@ -62,7 +64,7 @@ export function voiceKey(v: SpeechSynthesisVoice) {
 }
 export function savedVoice(lang: string) {
   try {
-    return choices.get(lang) ?? localStorage.getItem("bulten:voice:" + lang) ?? "";
+    return choices.get(lang) ?? localStorage.getItem("bulten:neural-voice:" + lang) ?? "";
   } catch {
     return choices.get(lang) ?? "";
   }
@@ -70,11 +72,12 @@ export function savedVoice(lang: string) {
 export function chooseVoice(lang: string, key: string) {
   choices.set(lang, key);
   try {
-    localStorage.setItem("bulten:voice:" + lang, key);
+    localStorage.setItem("bulten:neural-voice:" + lang, key);
   } catch {
     /* Session only */
   }
-  if (state.owner && state.status !== "idle") play(state.owner, remainingChunks(queue, position));
+  if (state.owner && (state.status !== "idle" || neural))
+    play(state.owner, remainingChunks(queue, position));
 }
 function preferredVoice(): SpeechSynthesisVoice | undefined {
   const lang = document.documentElement.lang;
@@ -90,7 +93,9 @@ function preferredVoice(): SpeechSynthesisVoice | undefined {
   );
 }
 
-function play(owner: string, chunks: string[]) {
+function play(owner: string, chunks: string[], fallback = false) {
+  cancelAudio();
+  neural = false;
   const synth = window.speechSynthesis;
   synth.cancel();
   const run = ++runId;
@@ -98,6 +103,40 @@ function play(owner: string, chunks: string[]) {
   position = { chunk: 0, char: 0 };
   if (chunks.length === 0) {
     set({ owner: null, status: "idle" });
+    return;
+  }
+  const lang = document.documentElement.lang;
+  if (
+    !fallback &&
+    !savedVoice(lang) &&
+    typeof AudioContext !== "undefined" &&
+    typeof Worker !== "undefined"
+  ) {
+    neural = true;
+    set({ owner, status: "idle" });
+    void readAudio(
+      chunks,
+      lang,
+      state.rate,
+      () => run === runId,
+      (i) => {
+        position = { chunk: i, char: 0 };
+        set({ owner, status: "playing" });
+      },
+    )
+      .then(() => {
+        if (run === runId) {
+          neural = false;
+          set({ owner: null, status: "idle" });
+        }
+      })
+      .catch(() => {
+        if (run === runId) {
+          resetVoice();
+          play(owner, chunks.slice(position.chunk), true);
+          window.dispatchEvent(new Event("bulten-voice-fallback"));
+        }
+      });
     return;
   }
   const voice = preferredVoice();
@@ -158,10 +197,12 @@ export function speakSections(owner: string, sections: string[], displayed = fal
 /** Aynı düğmeye basılınca: okuyorsa duraklat, duraklatılmışsa sürdür, yoksa başlat. */
 export function toggleSpeech(owner: string, sections: string[], displayed = false) {
   if (state.owner === owner && state.status === "playing") {
-    window.speechSynthesis.pause();
+    if (neural) pauseAudio(true);
+    else window.speechSynthesis.pause();
     set({ status: "paused" });
   } else if (state.owner === owner && state.status === "paused") {
-    window.speechSynthesis.resume();
+    if (neural) pauseAudio(false);
+    else window.speechSynthesis.resume();
     set({ status: "playing" });
   } else {
     speakSections(owner, sections, displayed);
@@ -170,6 +211,8 @@ export function toggleSpeech(owner: string, sections: string[], displayed = fals
 
 export function stopSpeech() {
   runId++;
+  cancelAudio();
+  neural = false;
   window.speechSynthesis.cancel();
   set({ owner: null, status: "idle" });
 }
@@ -184,6 +227,10 @@ export function cycleRate() {
     // Gizli sekmede kaydedilemeyebilir; hız yine de bu sayfada geçerli.
   }
   set({ rate });
+  if (neural) {
+    audioRate(rate);
+    return;
+  }
   if (state.owner && state.status !== "idle") play(state.owner, remainingChunks(queue, position));
 }
 

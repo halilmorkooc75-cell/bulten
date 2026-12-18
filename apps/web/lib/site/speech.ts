@@ -180,19 +180,45 @@ const terms: Record<string, string> = {
   GPU: "Ci Pi Yu",
   API: "Ey Pi Ay",
   LLM: "El El Em",
+  AWS: "Ey Dabılyu Es",
+  GitHub: "Git Hab",
+  Apple: "Epıl",
+  iPhone: "Ayfon",
+  YouTube: "Yutub",
+  Anthropic: "Entropik",
+  CPU: "Si Pi Yu",
+  USB: "Yu Es Bi",
+  CEO: "Si İ O",
+  SaaS: "Sas",
+  Chatbot: "Çetbot",
+  LinkedIn: "Linkt İn",
+  JSON: "Ceyson",
+  Python: "Payton",
+  Android: "Android",
+  Windows: "Vindovs",
+  Chrome: "Krom",
+  TensorFlow: "Tensır Flov",
+  Machine: "Mişın",
+  Learning: "Lörning",
 };
 export function narration(text: string, en: boolean) {
-  const cleanText = text;
-  if (en) return cleanText.replace(/\bGPT-(?=\d)/g, "G P T ");
+  const cleanText = text
+    .replace(/https?:\/\/([^/\s]+)[^\s]*/gi, (_, host: string) => host.replace(/^www\./, ""))
+    .replace(/\s+[—–]\s+/g, ", ");
+  if (en)
+    return cleanText
+      .replace(/ChatGPT/g, "Chat G P T")
+      .replace(/OpenAI/g, "Open A I")
+      .replace(/\b(GPT|LLM|GPU|API|AI|CPU|AWS)\b/g, (w) => w.split("").join(" "))
+      .replace(/T-(?=\d)/g, "T ");
   return cleanText
     .replace(
       /\b(ChatGPT|GPT)[- ](\d+)(?:\.(\d+))?/g,
       (_, name: string, major: string, minor?: string) =>
         terms[name] + " " + major + (minor ? " nokta " + minor : ""),
     )
-    .replace(
-      /(?<![\p{L}\d])(OpenAI|ChatGPT|GPT|Gemini|Claude|NVIDIA|Google|Microsoft|AI|GPU|API|LLM)(?![\p{L}\d])/gu,
-      (word) => terms[word] ?? word,
+    .replace(/(?<![\p{L}\d])[A-Za-z]+(?![\p{L}\d])/gu, (word) =>
+      Object.hasOwn(terms, word) ? terms[word]! : word,
     )
     .replace(/%(\d+(?:[,.]\d+)?)/g, "yüzde $1");
 }
