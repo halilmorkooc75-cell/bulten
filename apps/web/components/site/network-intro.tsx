@@ -9,18 +9,30 @@ const x = (i: number) => 105 + i * 138;
 const y = (i: number, j: number) => 225 + (j - (sizes[i]! - 1) / 2) * 37;
 const layers = sizes.map((n, i) => Array.from({ length: n }, (_, j) => ({ x: x(i), y: y(i, j) })));
 
-export function NetworkIntro() {
-  return usePathname() === "/" ? <HomeIntro /> : null;
-}
+const introKey = "bulten:intro-seen";
+let seenInDocument = false;
 
-function HomeIntro() {
-  const [visible, setVisible] = useState(true);
+export function NetworkIntro() {
+  const path = usePathname();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (seenInDocument) return;
+    seenInDocument = true;
+    try {
+      if (sessionStorage.getItem(introKey)) return;
+      sessionStorage.setItem(introKey, "1");
+    } catch {
+      // Depolama kapalıysa bu belge içinde tekrar gösterme.
+    }
+    // Haber bağlantısıyla başlayan oturumda sonradan açılış oynatma.
+    if (path === "/") setVisible(true);
+  }, [path]);
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => setVisible(false), 4800);
     return () => clearTimeout(timer);
   }, [visible]);
-  if (!visible) return null;
+  if (!visible || path !== "/") return null;
   return (
     <div
       className={styles.overlay}
