@@ -46,6 +46,11 @@
   --color-blue-700: oklch(78% 0.11 255);
   --color-blue-900: oklch(89% 0.05 258);
 
+  --color-violet-50: oklch(25% 0.05 295);
+  --color-violet-200: oklch(40% 0.09 295);
+  --color-violet-700: oklch(80% 0.1 295);
+  --color-violet-900: oklch(90% 0.05 295);
+
   --color-amber-50: oklch(27% 0.05 75);
   --color-amber-900: oklch(90% 0.08 85);
 }

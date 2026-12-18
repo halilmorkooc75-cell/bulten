@@ -59,6 +59,10 @@ export const storySummaries = pgTable(
     title: text("title").notNull(),
     whatHappened: text("what_happened").notNull(),
     whyItMatters: text("why_it_matters").notNull(),
+    /** "Yapay zekâ görüşü": haberin yapay zekâ ile yazılmış kısa, sade anlatımı. Üretilemezse null. */
+    aiBrief: text("ai_brief"),
+    /** "Yapay zekâ görüşü": modelin habere dair yorumu. Görüştür, haber değildir. Üretilemezse null. */
+    aiOpinion: text("ai_opinion"),
     /** Özeti üreten model; editör elle yazdıysa null. */
     model: text("model"),
     editedByEditor: boolean("edited_by_editor").notNull().default(false),

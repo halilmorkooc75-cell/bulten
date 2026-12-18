@@ -23,6 +23,10 @@ export interface SummaryOutput {
   title: string;
   whatHappened: string;
   whyItMatters: string;
+  /** "Yapay zekâ görüşü" bölümündeki sade anlatım; model üretemezse null. */
+  aiBrief: string | null;
+  /** "Yapay zekâ görüşü" bölümündeki yorum; model üretemezse null. */
+  aiOpinion: string | null;
   categories: CategorySlug[];
   /** 1 (önemsiz) - 5 (sektörü etkileyen gelişme) */
   importance: number;

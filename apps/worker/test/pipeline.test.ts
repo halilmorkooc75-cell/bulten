@@ -27,6 +27,8 @@ class FakeSummarizer implements Summarizer {
         title: `Özet: ${input.items[0]!.title}`,
         whatHappened: "Bir şey oldu.",
         whyItMatters: "Önemli çünkü.",
+        aiBrief: "Kısaca bir şey oldu.",
+        aiOpinion: "Etkisi zamanla görülecek.",
         categories: ["llm" as const, "acik-kaynak" as const],
         importance: 4,
       },
