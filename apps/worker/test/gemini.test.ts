@@ -38,6 +38,7 @@ const card = {
   whyItMatters: "Daha ucuz.",
   aiBrief: " Yeni ve daha ucuz bir model çıktı. ",
   aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
+  marketMoving: true,
   categories: ["llm", "llm", "uydurma"],
   importance: 9,
 };
@@ -58,6 +59,7 @@ describe("GeminiSummarizer", () => {
       whyItMatters: "Daha ucuz.",
       aiBrief: "Yeni ve daha ucuz bir model çıktı.",
       aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
+      marketMoving: true,
       categories: ["llm"],
       importance: 5,
     });
@@ -77,9 +79,9 @@ describe("GeminiSummarizer", () => {
 
   it("summarizes many stories in one request and matches cards by number", async () => {
     const cards = [
-      { ...card, no: 2, title: "İkinci" },
+      { ...card, no: 2, title: "İkinci", marketMoving: undefined },
       // Yapay zekâ görüşü eksik ya da bozuk gelse de kart yayımlanabilir olmalı.
-      { ...card, no: 1, title: "Birinci", aiBrief: undefined, aiOpinion: 42 },
+      { ...card, no: 1, title: "Birinci", aiBrief: undefined, aiOpinion: 42, marketMoving: "evet" },
     ];
     const fetch = fakeFetch(interaction("```json\n" + JSON.stringify({ cards }) + "\n```"));
     const summarizer = new GeminiSummarizer(
@@ -91,7 +93,13 @@ describe("GeminiSummarizer", () => {
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(results.map((r) => r?.output.title ?? null)).toEqual(["Birinci", "İkinci", null]);
-    expect(results[0]!.output).toMatchObject({ aiBrief: null, aiOpinion: null });
+    expect(results[0]!.output).toMatchObject({
+      aiBrief: null,
+      aiOpinion: null,
+      marketMoving: false,
+    });
+    // Önem işareti gelmezse normal (kırmızı olmayan) başlık.
+    expect(results[1]!.output.marketMoving).toBe(false);
     expect(results[1]!.output.aiOpinion).toBe("Fiyat avantajı rakipleri zorlayabilir.");
     // Kullanım hikâyelere bölünür.
     expect(results[0]!.usage).toEqual({ inputTokens: 300, outputTokens: 100 });

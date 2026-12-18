@@ -34,6 +34,8 @@ const CardSchema = z.object({
   // Yapay zekâ görüşü isteğe bağlı: eksik ya da bozuksa kart yine yayımlanır.
   aiBrief: z.string().nullish().catch(null),
   aiOpinion: z.string().nullish().catch(null),
+  // Kırmızı başlık işareti isteğe bağlı: eksik ya da bozuksa normal başlık.
+  marketMoving: z.boolean().nullish().catch(null),
   categories: z.array(z.string()),
   importance: z.number(),
 });
@@ -46,6 +48,7 @@ const CARD_JSON_SCHEMA = {
     whyItMatters: { type: "string" },
     aiBrief: { type: "string" },
     aiOpinion: { type: "string" },
+    marketMoving: { type: "boolean" },
     categories: { type: "array", items: { type: "string", enum: [...CATEGORY_SLUGS] } },
     importance: { type: "integer", minimum: 1, maximum: 5 },
   },
@@ -194,6 +197,7 @@ function toOutput(card: z.infer<typeof CardSchema>): SummaryOutput {
     whyItMatters: card.whyItMatters.trim(),
     aiBrief: card.aiBrief?.trim() || null,
     aiOpinion: card.aiOpinion?.trim() || null,
+    marketMoving: card.marketMoving === true,
     categories: categories.length ? [...new Set(categories)] : ["diger"],
     importance: Math.min(Math.max(Math.round(card.importance), 1), 5),
   };

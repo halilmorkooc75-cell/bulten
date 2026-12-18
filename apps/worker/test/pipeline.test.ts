@@ -34,6 +34,7 @@ class FakeSummarizer implements Summarizer {
         whyItMatters: "Önemli çünkü.",
         aiBrief: "Kısaca bir şey oldu.",
         aiOpinion: "Etkisi zamanla görülecek.",
+        marketMoving: false,
         categories: ["llm" as const, "acik-kaynak" as const],
         importance: 4,
       },

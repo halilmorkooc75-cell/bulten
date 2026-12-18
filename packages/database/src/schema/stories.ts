@@ -63,6 +63,11 @@ export const storySummaries = pgTable(
     aiBrief: text("ai_brief"),
     /** "Yapay zekâ görüşü": modelin habere dair yorumu. Görüştür, haber değildir. Üretilemezse null. */
     aiOpinion: text("ai_opinion"),
+    /**
+     * Model piyasaları çok etkileyebilecek, çok önemli bir haber dediyse true;
+     * sitede başlık kırmızı gösterilir. Bilinmiyorsa false (normal başlık).
+     */
+    marketMoving: boolean("market_moving").notNull().default(false),
     /** Özeti üreten model; editör elle yazdıysa null. */
     model: text("model"),
     editedByEditor: boolean("edited_by_editor").notNull().default(false),

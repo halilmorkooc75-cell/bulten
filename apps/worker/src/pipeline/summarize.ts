@@ -90,6 +90,7 @@ export async function saveSummary(
       whyItMatters: result.output.whyItMatters,
       aiBrief: result.output.aiBrief,
       aiOpinion: result.output.aiOpinion,
+      marketMoving: result.output.marketMoving,
       model: result.model,
     };
     const [existing] = await tx

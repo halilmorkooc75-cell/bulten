@@ -7,7 +7,13 @@ import { brand } from "@bulten/email-templates";
 import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { ReportStory } from "@/components/site/report-story";
-import { AiInsight, CategoryPills, SourceLine } from "@/components/site/story-card";
+import {
+  AiInsight,
+  CategoryPills,
+  MarketMovingBadge,
+  SourceLine,
+  titleColor,
+} from "@/components/site/story-card";
 import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
@@ -73,7 +79,8 @@ export default async function StoryPage({ params }: Params) {
             {formatDateTime(story.publishedAt)}
           </time>
         )}
-        <h1 className="text-3xl font-bold leading-tight tracking-tight text-black">
+        {summary.marketMoving && <MarketMovingBadge />}
+        <h1 className={`text-3xl font-bold leading-tight tracking-tight ${titleColor(summary)}`}>
           {summary.title}
         </h1>
         <CategoryPills story={story} />
