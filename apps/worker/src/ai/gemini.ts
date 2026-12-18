@@ -6,7 +6,8 @@ import {
   type IntroResult,
   type IntroWriter,
 } from "./intro";
-import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
+import { cleanModelRelease } from "./model-release";
+import { MODEL_RELEASE_COMPANIES, SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
 import {
   CATEGORY_SLUGS,
   RateLimitedError,
@@ -36,6 +37,17 @@ const CardSchema = z.object({
   aiOpinion: z.string().nullish().catch(null),
   // Kırmızı başlık işareti isteğe bağlı: eksik ya da bozuksa normal başlık.
   marketMoving: z.boolean().nullish().catch(null),
+  // Takvim için model çıkışı isteğe bağlı: bozuksa yok sayılır, kart yine yayımlanır.
+  modelRelease: z
+    .object({
+      company: z.string(),
+      model: z.string(),
+      status: z.enum(["released", "announced"]),
+      date: z.string().nullish(),
+      expected: z.string().nullish(),
+    })
+    .nullish()
+    .catch(null),
   categories: z.array(z.string()),
   importance: z.number(),
 });
@@ -49,6 +61,17 @@ const CARD_JSON_SCHEMA = {
     aiBrief: { type: "string" },
     aiOpinion: { type: "string" },
     marketMoving: { type: "boolean" },
+    modelRelease: {
+      type: "object",
+      properties: {
+        company: { type: "string", enum: MODEL_RELEASE_COMPANIES },
+        model: { type: "string" },
+        status: { type: "string", enum: ["released", "announced"] },
+        date: { type: "string" },
+        expected: { type: "string" },
+      },
+      required: ["company", "model", "status"],
+    },
     categories: { type: "array", items: { type: "string", enum: [...CATEGORY_SLUGS] } },
     importance: { type: "integer", minimum: 1, maximum: 5 },
   },
@@ -198,6 +221,7 @@ function toOutput(card: z.infer<typeof CardSchema>): SummaryOutput {
     aiBrief: card.aiBrief?.trim() || null,
     aiOpinion: card.aiOpinion?.trim() || null,
     marketMoving: card.marketMoving === true,
+    modelRelease: cleanModelRelease(card.modelRelease),
     categories: categories.length ? [...new Set(categories)] : ["diger"],
     importance: Math.min(Math.max(Math.round(card.importance), 1), 5),
   };

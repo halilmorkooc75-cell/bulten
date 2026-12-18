@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, sql, sum } from "drizzle-orm";
+import { modelKey } from "@bulten/config/model-releases";
 import { schema, type Database } from "@bulten/database";
 import { costUsd } from "../ai/pricing";
 import {
@@ -11,7 +12,65 @@ import {
 import { rescoreStory } from "./rescore";
 import { englishCopy } from "./english";
 
-const { llmUsage, rawItems, sources, stories, storySummaries, storyTags, tags } = schema;
+const { llmUsage, modelReleases, rawItems, sources, stories, storySummaries, storyTags, tags } =
+  schema;
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Türkiye saatiyle gün, YYYY-MM-DD. */
+export function istanbulDay(now: Date): string {
+  return now.toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+}
+
+/**
+ * Özette yakalanan model çıkışını takvime yazar. Aynı model zaten varsa
+ * yalnızca "duyuruldu" kaydı "çıktı"ya çevrilir ya da tarihi netleşir; çıkmış
+ * bir kayıt değiştirilmez.
+ */
+async function saveModelRelease(
+  tx: Tx,
+  storyId: string,
+  release: NonNullable<SummaryResult["output"]["modelRelease"]>,
+  now: Date,
+): Promise<void> {
+  const key = modelKey(release.model).slice(0, 80);
+  if (!key) return;
+  const [source] = await tx
+    .select({ url: rawItems.url })
+    .from(rawItems)
+    .innerJoin(sources, eq(rawItems.sourceId, sources.id))
+    .where(eq(rawItems.storyId, storyId))
+    .orderBy(desc(sources.trustScore), desc(rawItems.fetchedAt))
+    .limit(1);
+  if (!source) return;
+  // Kaynak gün yazmıyorsa "çıktı" haberi haberin geldiği gün sayılır.
+  const releaseDate = release.date ?? (release.status === "released" ? istanbulDay(now) : null);
+  const row = {
+    companySlug: release.company,
+    model: release.model,
+    modelKey: key,
+    status: release.status,
+    releaseDate,
+    expected: releaseDate ? null : release.expected,
+    sourceUrl: source.url,
+    storyId,
+  };
+  await tx
+    .insert(modelReleases)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [modelReleases.companySlug, modelReleases.modelKey],
+      set: {
+        status: row.status,
+        releaseDate: sql`coalesce(excluded.release_date, ${modelReleases.releaseDate})`,
+        expected: sql`coalesce(excluded.expected, ${modelReleases.expected})`,
+        sourceUrl: row.sourceUrl,
+        storyId,
+        updatedAt: sql`now()`,
+      },
+      setWhere: eq(modelReleases.status, "announced"),
+    });
+}
 
 /** Özete en çok bu kadar kayıt girer; fazlası maliyet artırır, kaliteyi artırmaz. */
 const MAX_ITEMS_PER_SUMMARY = 4;
@@ -121,6 +180,9 @@ export async function saveSummary(
             eq(storySummaries.editedByEditor, false),
           ),
         });
+    }
+    if (result.output.modelRelease) {
+      await saveModelRelease(tx, storyId, result.output.modelRelease, now);
     }
     const tagRows = await tx
       .select({ id: tags.id })

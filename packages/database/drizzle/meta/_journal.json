@@ -113,6 +113,13 @@
       "when": 1797612862770,
       "tag": "0015_market_moving",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797625606598,
+      "tag": "0016_model_releases",
+      "breakpoints": true
     }
   ]
 }

@@ -9,5 +9,6 @@ export * from "./usage";
 export * from "./companies";
 export * from "./reports";
 export * from "./analytics";
+export * from "./model-releases";
 export * from "./relations";
 export { EMBEDDING_DIMENSIONS } from "./stories";

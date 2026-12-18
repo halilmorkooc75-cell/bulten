@@ -19,6 +19,18 @@ export interface SummaryInput {
   }[];
 }
 
+/** Haberde geçen yeni yapay zekâ model çıkışı (/takvim için). */
+export interface DetectedModelRelease {
+  /** companies.ts slug'ı. */
+  company: string;
+  model: string;
+  status: "released" | "announced";
+  /** YYYY-MM-DD; kaynakta kesin gün yoksa null. */
+  date: string | null;
+  /** Kesin gün yoksa kaynaktaki zaman ifadesi, ör. "2027 başı". */
+  expected: string | null;
+}
+
 export interface SummaryOutput {
   title: string;
   whatHappened: string;
@@ -29,6 +41,8 @@ export interface SummaryOutput {
   aiOpinion: string | null;
   /** Piyasaları çok etkileyebilecek, çok önemli haber; sitede kırmızı başlık. */
   marketMoving: boolean;
+  /** Haber kayıtlı bir şirketin yeni model çıkışını anlatıyorsa; yoksa null. */
+  modelRelease?: DetectedModelRelease | null;
   categories: CategorySlug[];
   /** 1 (önemsiz) - 5 (sektörü etkileyen gelişme) */
   importance: number;

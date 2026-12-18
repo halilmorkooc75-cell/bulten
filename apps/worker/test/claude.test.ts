@@ -57,6 +57,7 @@ describe("ClaudeSummarizer", () => {
         aiBrief: "Daha ucuz bir model.",
         aiOpinion: null,
         marketMoving: true,
+        modelRelease: null,
         categories: ["llm"],
         importance: 5,
       },

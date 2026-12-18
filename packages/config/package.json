@@ -9,7 +9,8 @@
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./queues": "./src/queues.ts",
     "./topics": "./src/topics.ts",
-    "./companies": "./src/companies.ts"
+    "./companies": "./src/companies.ts",
+    "./model-releases": "./src/model-releases.ts"
   },
   "scripts": {
     "lint": "eslint .",
