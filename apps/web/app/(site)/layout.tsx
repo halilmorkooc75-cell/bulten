@@ -8,9 +8,11 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   const member = await getCurrentMember();
   return (
     <div className="flex min-h-screen flex-col">
+      <div aria-hidden="true" className="site-watermark" />
       <header className="border-b border-gray-200">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
-          <Link href="/" className="text-xl font-bold tracking-tight">
+          <Link href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
+            <img src="/logo-ikon.svg" alt="" width={32} height={32} className="h-8 w-8" />
             {brand.name}
           </Link>
           <nav className="flex gap-4 text-sm text-gray-700">

@@ -49,3 +49,19 @@
   --color-amber-50: oklch(27% 0.05 75);
   --color-amber-900: oklch(90% 0.08 85);
 }
+
+/*
+ * Arka plan filigranı: "Bulten." logosu sayfanın ortasında, kaydırınca sabit kalır.
+ * Metnin okunmasını bozmamak için çok soluk; koyu temada biraz daha belirgin.
+ */
+.site-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/logo-yazi.svg") center / min(85vw, 960px) auto no-repeat;
+  opacity: 0.05;
+}
+.dark .site-watermark {
+  opacity: 0.09;
+}
