@@ -102,8 +102,16 @@ export async function getCategory(db: Database, slug: string) {
   return db.query.tags.findFirst({ where: and(eq(tags.slug, slug), eq(tags.isCategory, true)) });
 }
 
-/** Türkçe tam metin arama; kullanıcı girdisi websearch_to_tsquery ile güvenle ayrıştırılır. */
-export async function searchStories(db: Database, query: string, limit = 30) {
+/**
+ * Türkçe tam metin arama; kullanıcı girdisi websearch_to_tsquery ile güvenle ayrıştırılır.
+ * `aliases` verilirse yalnız o şirketi anan haberler döner (şirket sayfasındaki arama).
+ */
+export async function searchStories(
+  db: Database,
+  query: string,
+  limit = 30,
+  options: { aliases?: string[] } = {},
+) {
   const q = query.trim().slice(0, 200);
   if (!q) return [];
   const tsQuery = sql`websearch_to_tsquery('turkish', ${q})`;
@@ -116,6 +124,7 @@ export async function searchStories(db: Database, query: string, limit = 30) {
         isPublic,
         eq(storySummaries.lang, "tr"),
         sql`${storySummaries.searchVector} @@ ${tsQuery}`,
+        options.aliases?.length ? mentions(options.aliases) : undefined,
       ),
     )
     .orderBy(
