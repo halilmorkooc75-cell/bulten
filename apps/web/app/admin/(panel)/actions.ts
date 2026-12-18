@@ -15,6 +15,7 @@ import {
 import { createManualStory, saveStoryCard, setStoryStatus } from "@/lib/admin/stories";
 import { requireAdmin } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
+import { resolveStoryReports } from "@/lib/reports";
 import { requestIssueIntro, requestTestSend } from "@/lib/queue";
 
 export interface FormState {
@@ -45,6 +46,21 @@ export async function setOneStoryStatus(
   await requireAdmin();
   await setStoryStatus(getDb(), [uuid.parse(storyId)], statusSchema.parse(status));
   revalidatePath("/admin", "layout");
+}
+
+/** Şikayetler sayfası: haberi yayından kaldır ya da şikayeti yersiz bul. */
+export async function resolveReportsAction(
+  storyId: string,
+  decision: "removed" | "dismissed",
+): Promise<void> {
+  await requireAdmin();
+  await resolveStoryReports(
+    getDb(),
+    uuid.parse(storyId),
+    z.enum(["removed", "dismissed"]).parse(decision),
+  );
+  revalidatePath("/admin", "layout");
+  revalidatePath("/", "layout");
 }
 
 const cardSchema = z.object({
