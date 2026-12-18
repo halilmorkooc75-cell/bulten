@@ -4,13 +4,19 @@ import { brand } from "@bulten/email-templates";
 export const metadata: Metadata = { title: "Gizlilik ve KVKK aydınlatma metni" };
 
 /**
- * TASLAK: Yayına almadan önce veri sorumlusu bilgileri doldurulmalı ve metin
- * bir hukukçuya kontrol ettirilmelidir.
+ * Veri sorumlusu bilgileri site sahibinden alındı (2026-12-18). Metnin bir
+ * hukukçuya kontrol ettirilmesi önerilir.
  */
 const CONTROLLER = {
-  name: "[Veri sorumlusunun adı / unvanı]",
-  contact: "[iletişim e-posta adresi]",
+  name: "Boğa LTD",
+  email: "bulteninvesting@gmail.com",
 };
+
+const contactLink = (
+  <a href={`mailto:${CONTROLLER.email}`} className="text-blue-700 underline">
+    {CONTROLLER.email}
+  </a>
+);
 
 export default function PrivacyPage() {
   return (
@@ -23,12 +29,16 @@ export default function PrivacyPage() {
 
       <h2>Veri sorumlusu</h2>
       <p>
-        {CONTROLLER.name}. Bize {CONTROLLER.contact} adresinden ulaşabilirsiniz.
+        {CONTROLLER.name}. Bize {contactLink} adresinden e-postayla ulaşabilirsiniz.
       </p>
 
       <h2>Hangi verileri işliyoruz?</h2>
       <ul className="list-disc space-y-1 pl-5">
         <li>E-posta adresiniz,</li>
+        <li>
+          hesap oluşturduysanız şifrenizin geri çevrilemez özeti (şifrenin kendisi saklanmaz) ve
+          oturumunuzu açık tutan çerez,
+        </li>
         <li>
           haftalık bülten ya da anlık haber tercihiniz ve seçtiğiniz konu/kategori filtreleri,
         </li>
@@ -48,9 +58,18 @@ export default function PrivacyPage() {
 
       <h2>Kimlere aktarıyoruz?</h2>
       <p>
-        E-postalar, yurt dışında sunucuları bulunan e-posta gönderim hizmeti sağlayıcımız (Resend)
+        E-postalar, yurt dışında sunucuları bulunan e-posta hizmeti sağlayıcımız (Google Gmail)
         aracılığıyla gönderilir. Bu aktarım da açık rızanıza dayanır. Verileriniz başka hiçbir
         üçüncü kişiyle paylaşılmaz ve satılmaz.
+      </p>
+
+      <h2>Üçüncü taraf içerikler</h2>
+      <p>
+        Şirket sayfalarındaki hisse grafiği TradingView tarafından sağlanır ve tarayıcınıza doğrudan
+        TradingView sunucularından yüklenir. Bu sırada TradingView, IP adresiniz gibi teknik
+        bilgileri kendi gizlilik politikasına göre işleyebilir. Hisse fiyatları ve şirket
+        bilançoları sunucularımız tarafından herkese açık kaynaklardan (Yahoo Finance, ABD SEC)
+        alınır; bu sırada sizinle ilgili hiçbir bilgi paylaşılmaz.
       </p>
 
       <h2>Ne kadar süre saklıyoruz?</h2>
@@ -63,8 +82,8 @@ export default function PrivacyPage() {
       <p>
         KVKK m. 11 kapsamında verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini veya
         silinmesini isteme ve rızanızı geri alma haklarına sahipsiniz. Her bültenin altındaki
-        bağlantıyla tek tıkla abonelikten çıkabilir ya da diğer talepleriniz için{" "}
-        {CONTROLLER.contact} adresine yazabilirsiniz.
+        bağlantıyla tek tıkla abonelikten çıkabilir ya da diğer talepleriniz için {contactLink}{" "}
+        adresine yazabilirsiniz.
       </p>
     </article>
   );
