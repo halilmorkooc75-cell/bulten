@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { COMPANIES } from "@bulten/config/companies";
+import { COMPANY_LOGOS } from "./company-card";
 import type { FeedStory } from "@/lib/site/stories";
 import { dayKey, formatDay } from "./format";
 import { StoryCard } from "./story-card";
@@ -117,9 +118,19 @@ export function CompanyNav({ active }: { active?: string }) {
             <li key={company.slug}>
               <Link
                 href={isActive ? "/" : `/?sirket=${company.slug}`}
-                className={pill(isActive)}
+                className={`${pill(isActive)} inline-flex items-center gap-1.5`}
                 aria-current={isActive ? "page" : undefined}
               >
+                {COMPANY_LOGOS.has(company.slug) && (
+                  // Koyu temada da okunsun diye logo küçük beyaz bir kutuda; ad yanında yazdığı için alt boş.
+                  <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-[#fff] p-0.5">
+                    <img
+                      src={`/sirket-logolari/${company.slug}.svg`}
+                      alt=""
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </span>
+                )}
                 {shortCompanyName(company.name)}
               </Link>
             </li>
