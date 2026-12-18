@@ -60,10 +60,10 @@
   z-index: -1;
   pointer-events: none;
   background: url("/logo-yazi.svg") center / min(85vw, 960px) auto no-repeat;
-  opacity: 0.05;
+  opacity: 0.025;
 }
 .dark .site-watermark {
-  opacity: 0.09;
+  opacity: 0.045;
 }
 
 /*
