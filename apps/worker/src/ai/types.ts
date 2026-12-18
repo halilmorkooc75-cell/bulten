@@ -27,6 +27,8 @@ export interface SummaryOutput {
   aiBrief: string | null;
   /** "Yapay zekâ görüşü" bölümündeki yorum; model üretemezse null. */
   aiOpinion: string | null;
+  /** Piyasaları çok etkileyebilecek, çok önemli haber; sitede kırmızı başlık. */
+  marketMoving: boolean;
   categories: CategorySlug[];
   /** 1 (önemsiz) - 5 (sektörü etkileyen gelişme) */
   importance: number;
