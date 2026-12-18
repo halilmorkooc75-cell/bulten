@@ -16,6 +16,7 @@ const nav = [
   { href: "/admin", label: "Gelen kutusu" },
   { href: "/admin/bultenler", label: "Bültenler" },
   { href: "/admin/hikaye/yeni", label: "Haber ekle" },
+  { href: "/admin/aboneler", label: "Aboneler" },
   { href: "/admin/sikayetler", label: "Şikayetler" },
 ];
 
