@@ -83,7 +83,18 @@ async function consumeToken(db: Database, value: string, purpose: Purpose, now: 
         gt(memberLoginTokens.expiresAt, now),
       ),
     )
-    .returning({ email: memberLoginTokens.email, passwordHash: memberLoginTokens.passwordHash });
+    .returning({
+      id: memberLoginTokens.id,
+      email: memberLoginTokens.email,
+      passwordHash: memberLoginTokens.passwordHash,
+    });
+  if (row?.passwordHash) {
+    // Şifre özeti hesaba geçti; bekleme kaydında kopyası kalmasın.
+    await db
+      .update(memberLoginTokens)
+      .set({ passwordHash: null })
+      .where(eq(memberLoginTokens.id, row.id));
+  }
   return row ?? null;
 }
 
@@ -158,6 +169,16 @@ export async function completeSignup(
   const subscriber = await ensureSubscriber(db, used.email, "kayit");
   if (!subscriber) return null;
   await setPassword(db, subscriber.id, used.passwordHash);
+  // Aynı adres için kullanılmamış diğer kayıt bağlantıları (ve içlerindeki şifre özetleri) silinsin.
+  await db
+    .delete(memberLoginTokens)
+    .where(
+      and(
+        eq(memberLoginTokens.email, used.email),
+        eq(memberLoginTokens.purpose, "verify"),
+        isNull(memberLoginTokens.usedAt),
+      ),
+    );
   return startSession(db, subscriber.id, now);
 }
 

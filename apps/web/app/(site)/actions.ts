@@ -147,6 +147,9 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   if (!email) return { error: "Geçerli bir e-posta adresi girin." };
   const password = readNewPassword(formData);
   if ("error" in password) return { ...password, email };
+  if (!formData.get("aydinlatma")) {
+    return { error: "Devam etmek için aydınlatma metnini okuduğunuzu onaylayın.", email };
+  }
 
   const result = await requestSignup(getDb(), email, password.password);
   if (result.action === "exists") {
