@@ -15,6 +15,21 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   const member = await getCurrentMember();
   return (
     <div className="flex min-h-screen flex-col">
+      <style>{`
+:root {
+ --color-white:#F6FAF9;--color-black:#122E34;
+ --color-gray-50:#E6F3EF;--color-gray-100:#DFEFEB;--color-gray-200:#C3DDD7;--color-gray-300:#AECBC5;--color-gray-400:#759994;--color-gray-500:#52736F;--color-gray-600:#365D59;--color-gray-700:#254B49;--color-gray-800:#193E40;--color-gray-900:#122E34;--color-gray-950:#0D272B;
+ --color-blue-50:#DAF2ED;--color-blue-100:#C8EAE3;--color-blue-200:#A5DAD0;--color-blue-500:#005C59;--color-blue-600:#006C68;--color-blue-700:#005E5A;--color-blue-800:#004D49;--color-blue-900:#123F3F;
+}
+:root.dark {
+ --color-white:#102426;--color-black:#E2F5F1;
+ --color-gray-50:#163235;--color-gray-100:#1D3D3F;--color-gray-200:#2D5152;--color-gray-300:#426B69;--color-gray-400:#76A5A0;--color-gray-500:#99BDB8;--color-gray-600:#B6D5CF;--color-gray-700:#C7E5DF;--color-gray-800:#D2EEE9;--color-gray-900:#E2F5F1;--color-gray-950:#F2FFFC;
+ --color-blue-50:#143D39;--color-blue-100:#1C4645;--color-blue-200:#25625F;--color-blue-500:#88E9D9;--color-blue-600:#61DCC8;--color-blue-700:#7AE5D4;--color-blue-800:#9CEDDF;--color-blue-900:#C1F5EB;
+}
+.site-main h1,header nav a:hover{color:var(--color-blue-600)}
+header nav a:hover{text-decoration:underline;text-underline-offset:5px}
+::selection{background:#9CE9DB;color:#122E34}
+`}</style>
       <PageViewTracker />
       <SiteSpeaker />
       <div aria-hidden="true" className="site-watermark" />
