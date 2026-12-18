@@ -12,10 +12,11 @@ import { StockChart } from "@/components/site/stock-chart";
 import { StoryCard } from "@/components/site/story-card";
 import { getDb } from "@/lib/db";
 import {
+  calendarQuarterOf,
+  fiscalYearEndMonth,
   fiscalYearLabel,
   formatMoney,
   getCompanyFinancials,
-  isCalendarYear,
   listCompanyReports,
   periodMonthLabel,
   reportLabel,
@@ -183,7 +184,7 @@ function ReportCell({ slug, report }: { slug: string; report: CompanyReportRow }
         target="_blank"
         rel="noopener"
         className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
-        title={`${reportLabel(report)}: tam mali tablolar (PDF)`}
+        title={`Şirketin ${reportLabel(report)}: tam mali tablolar (PDF)`}
       >
         <span aria-hidden>⬇</span> PDF
       </a>
@@ -201,32 +202,41 @@ function ReportCell({ slug, report }: { slug: string; report: CompanyReportRow }
         >
           {report.form}
         </a>
+        {report.form.startsWith("10-K") && " · yıllık"}
       </div>
     </div>
   );
 }
 
 /**
- * Son 5 yılın raporları, mali yıl başına 4 rapor (3 çeyreklik + yıllık).
+ * Son 5 yılın raporları takvim yılına ve takvim çeyreğine göre dizilir
+ * (Oca–Mar = 1. çeyrek … Eki–Ara = 4. çeyrek). Mali yılı farklı biten
+ * şirketlerde (Microsoft: Haziran) yıllık rapor kendi ayının çeyreğinde durur.
  * Her PDF o rapordaki mali tabloların tamamıdır.
  */
 function Reports({ slug, reports }: { slug: string; reports: CompanyReportRow[] }) {
   const originals = reports.filter((r) => !r.form.endsWith("/A"));
   const amendments = reports.filter((r) => r.form.endsWith("/A"));
-  const years = [...new Set(originals.map((r) => r.fiscalYear))].sort((a, b) => b - a);
-  const calendar = originals.length > 0 && isCalendarYear(originals[0]!);
+  const placed = originals.map((report) => ({ report, ...calendarQuarterOf(report.periodEnd) }));
+  const years = [...new Set(placed.map((p) => p.year))].sort((a, b) => b - a);
+  const lastAnnual = originals.find((r) => r.form.startsWith("10-K"));
+  const fiscalEnd = lastAnnual ? fiscalYearEndMonth(lastAnnual.periodEnd) : null;
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[36rem] text-sm">
           <thead>
             <tr className="border-b border-gray-200 text-left">
-              <th className="py-2 pr-3 font-semibold text-gray-700">
-                {calendar ? "Yıl" : "Mali yıl"}
-              </th>
-              {["1. çeyrek", "2. çeyrek", "3. çeyrek", "4. çeyrek · yıllık"].map((label) => (
+              <th className="py-2 pr-3 font-semibold text-gray-700">Yıl</th>
+              {[
+                ["1. çeyrek", "Oca–Mar"],
+                ["2. çeyrek", "Nis–Haz"],
+                ["3. çeyrek", "Tem–Eyl"],
+                ["4. çeyrek", "Eki–Ara"],
+              ].map(([label, months]) => (
                 <th key={label} className="px-2 py-2 font-semibold text-gray-700">
                   {label}
+                  <span className="block text-xs font-normal text-gray-500">{months}</span>
                 </th>
               ))}
             </tr>
@@ -238,9 +248,9 @@ function Reports({ slug, reports }: { slug: string; reports: CompanyReportRow[] 
                   {year}
                 </th>
                 {[1, 2, 3, 4].map((quarter) => {
-                  const report = originals.find(
-                    (r) => r.fiscalYear === year && r.fiscalQuarter === quarter,
-                  );
+                  const report = placed.find(
+                    (p) => p.year === year && p.quarter === quarter,
+                  )?.report;
                   return (
                     <td key={quarter} className="px-2 py-2">
                       {report ? (
@@ -256,6 +266,13 @@ function Reports({ slug, reports }: { slug: string; reports: CompanyReportRow[] 
           </tbody>
         </table>
       </div>
+      {fiscalEnd && (
+        <p className="text-sm text-gray-600">
+          Bu şirketin mali yılı {fiscalEnd} ayında biter. Tablo takvim yılına göre dizildi; yıllık
+          rapor (10-K) mali yılın son çeyreğini de kapsar ve {fiscalEnd} ayının bulunduğu sütunda
+          durur.
+        </p>
+      )}
       {amendments.length > 0 && (
         <div className="text-sm">
           <h3 className="font-semibold text-gray-700">Ek ve düzeltme raporları</h3>
@@ -279,7 +296,7 @@ function Reports({ slug, reports }: { slug: string; reports: CompanyReportRow[] 
       <p className="text-xs text-gray-500">
         Her PDF, şirketin o dönem için ABD SEC&apos;e verdiği rapordaki mali tabloların tamamıdır
         (bilanço, gelir tablosu, kapsamlı gelir, özkaynak değişimi, nakit akışı); özetlenmemiştir.
-        Yılın 4. çeyreği ayrı yayımlanmaz, yıllık raporla (10-K) birlikte gelir. &quot;10-Q /
+        Mali yılın son çeyreği ayrı yayımlanmaz, yıllık raporla (10-K) birlikte gelir. &quot;10-Q /
         10-K&quot; bağlantısı resmi raporun tamamını açar. Yatırım tavsiyesi değildir.
       </p>
     </div>

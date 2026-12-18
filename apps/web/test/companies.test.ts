@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DatabaseConnection } from "@bulten/database";
 import { createManualStory } from "@/lib/admin/stories";
 import {
+  calendarQuarterOf,
+  fiscalYearEndMonth,
   fiscalYearLabel,
   formatMoney,
   getCompanyFinancials,
@@ -46,6 +48,21 @@ describe("şirket sayfası yardımcıları", () => {
     expect(nominalPeriodEnd("2026-03-31")).toBe("2026-03-31");
     expect(nominalPeriodEnd("2026-01-25")).toBe("2026-01-25");
     expect(fiscalYearLabel({ fiscalYear: 2024, periodEnd: "2024-11-03" })).toMatch(/^2024 \(Eki/);
+  });
+
+  it("raporları takvim yılı ve takvim çeyreğine yerleştirir", () => {
+    // Microsoft mali yılı Haziran'da biter: Eylül 2025 = 2025'in 3. takvim çeyreği.
+    expect(calendarQuarterOf("2025-09-30")).toEqual({ year: 2025, quarter: 3 });
+    expect(calendarQuarterOf("2026-06-30")).toEqual({ year: 2026, quarter: 2 });
+    // NVIDIA 1 Mayıs 2022 = Nisan → 2. çeyrek; 25 Ocak 2026 → 1. çeyrek.
+    expect(calendarQuarterOf("2022-05-01")).toEqual({ year: 2022, quarter: 2 });
+    expect(calendarQuarterOf("2026-01-25")).toEqual({ year: 2026, quarter: 1 });
+    // AMD 30 Aralık 2023 ve Intel 1 Nisan 2023.
+    expect(calendarQuarterOf("2023-12-30")).toEqual({ year: 2023, quarter: 4 });
+    expect(calendarQuarterOf("2023-04-01")).toEqual({ year: 2023, quarter: 1 });
+    expect(fiscalYearEndMonth("2026-06-30")).toBe("Haziran");
+    expect(fiscalYearEndMonth("2025-12-31")).toBeNull();
+    expect(fiscalYearEndMonth("2024-01-01")).toBeNull();
   });
 });
 
