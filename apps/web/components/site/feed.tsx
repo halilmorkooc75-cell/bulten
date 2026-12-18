@@ -117,6 +117,7 @@ export function CompanyNav({ active }: { active?: string }) {
           return (
             <li key={company.slug}>
               <Link
+                translate="no"
                 href={isActive ? "/" : `/?sirket=${company.slug}`}
                 className={`${pill(isActive)} inline-flex items-center gap-1.5`}
                 aria-current={isActive ? "page" : undefined}

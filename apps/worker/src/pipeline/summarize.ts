@@ -9,6 +9,7 @@ import {
   type Summarizer,
 } from "../ai/types";
 import { rescoreStory } from "./rescore";
+import { englishCopy } from "./english";
 
 const { llmUsage, rawItems, sources, stories, storySummaries, storyTags, tags } = schema;
 
@@ -73,6 +74,7 @@ export async function saveSummary(
   options: { keepStatus?: boolean } = {},
 ): Promise<SummarizeOutcome> {
   const cost = costUsd(result.model, result.usage.inputTokens, result.usage.outputTokens);
+  const en = autoPublish || options.keepStatus ? await englishCopy(result.output) : undefined;
 
   await db.transaction(async (tx) => {
     await tx.insert(llmUsage).values({
@@ -100,9 +102,26 @@ export async function saveSummary(
     if (!existing) {
       await tx.insert(storySummaries).values({ storyId, lang: "tr", ...summary });
     } else if (!existing.editedByEditor) {
-      await tx.update(storySummaries).set(summary).where(eq(storySummaries.id, existing.id));
+      await tx
+        .update(storySummaries)
+        .set({ ...summary, updatedAt: sql`now()` })
+        .where(eq(storySummaries.id, existing.id));
     }
 
+    if (en && !existing?.editedByEditor) {
+      const translated = { ...en, marketMoving: summary.marketMoving, updatedAt: sql`now()` };
+      await tx
+        .insert(storySummaries)
+        .values({ storyId, ...translated })
+        .onConflictDoUpdate({
+          target: [storySummaries.storyId, storySummaries.lang],
+          set: translated,
+          setWhere: and(
+            eq(storySummaries.model, en.model),
+            eq(storySummaries.editedByEditor, false),
+          ),
+        });
+    }
     const tagRows = await tx
       .select({ id: tags.id })
       .from(tags)

@@ -45,6 +45,7 @@ export function SourceLine({ story, size = "sm" }: { story: SourceStory; size?: 
     >
       <span className="font-semibold">Kaynak:</span>
       <a
+        translate="no"
         href={story.primaryUrl}
         target="_blank"
         rel="noopener"

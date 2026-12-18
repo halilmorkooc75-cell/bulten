@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { homedir } from "node:os";
+import { translate } from "./opus.mjs";
 
 const url = new URL(process.env.DATABASE_URL);
 url.searchParams.delete("channel_binding");
@@ -7,28 +7,6 @@ url.searchParams.delete("gssencmode");
 const sql = postgres(url.href, { max: 1, prepare: false, idle_timeout: 15 });
 delete process.env.DATABASE_URL;
 const fields = ["title", "what_happened", "why_it_matters", "ai_brief", "ai_opinion"];
-let engine;
-async function translate(text) {
-  if (!text) return text;
-  if (!engine) {
-    const { pipeline, env } = await import("@huggingface/transformers");
-    env.cacheDir = homedir() + "/.cache/bulten-translation";
-    engine = await pipeline("translation", "Xenova/opus-mt-tr-en", { dtype: "q8", device: "cpu" });
-  }
-  const parts = [];
-  for (const word of text.split(/\s+/)) {
-    if (!parts.length || parts.at(-1).length + word.length > 340) parts.push(word);
-    else parts[parts.length - 1] += " " + word;
-  }
-  const out = [];
-  for (const part of parts) {
-    const [result] = await engine(part, { max_new_tokens: 256 });
-    if (!result.translation_text?.trim()) throw new Error("Empty translation");
-    out.push(result.translation_text.trim());
-  }
-  return out.join(" ");
-}
-
 try {
   const rows = await sql`select t.*,t.updated_at::text as revision from story_summaries t
     join stories s on s.id=t.story_id

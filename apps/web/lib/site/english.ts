@@ -1,4 +1,16 @@
 const labels: Record<string, string> = {
+  RSS: "RSS",
+  LLM: "LLM",
+  Kategoriler: "Categories",
+  Sayfalar: "Pages",
+  "Daha eski →": "Older →",
+  "← Daha yeni": "← Newer",
+  "Kaynak:": "Source:",
+  kaynak: "sources",
+  "Çok önemli · piyasaları etkileyebilir": "Major news · may move markets",
+  Google: "Google",
+  Alphabet: "Alphabet",
+  GitHub: "GitHub",
   "Haberleri e-postayla almak için ücretsiz hesap açın, sonra konularınızı seçin.":
     "Create a free account to get news by email, then choose your topics.",
   "Görsel/Video AI": "Image/Video AI",
@@ -123,10 +135,36 @@ export function retryTranslation() {
     worker = undefined;
   }
 }
+const months = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split(
+  " ",
+);
+const days = "Pazartesi Salı Çarşamba Perşembe Cuma Cumartesi Pazar".split(" ");
+export function instantEnglish(key: string) {
+  const known = cache.get(key);
+  if (known) return known;
+  const m = key.match(/^(\d{1,2}) (\S+) (\S+)(.*)$/u);
+  if (!m) return;
+  const month = months.indexOf(m[2]!);
+  if (month < 0) return;
+  const day = days.indexOf(m[3]!);
+  const name =
+    "January February March April May June July August September October November December".split(
+      " ",
+    )[month];
+  if (day >= 0)
+    return (
+      "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(" ")[day] +
+      ", " +
+      name +
+      " " +
+      m[1]
+    );
+  if (/^\d{4}$/.test(m[3]!)) return name + " " + m[1] + ", " + m[3] + m[4];
+}
 export function english(raw: string): Promise<string> {
   const key = raw.trim().replace(/\s+/g, " ");
   if (!/\p{L}/u.test(key) || /^https?:|^\S+@\S+$/.test(key)) return Promise.resolve(raw);
-  const known = cache.get(key);
+  const known = instantEnglish(key);
   if (known) return Promise.resolve(known);
   const task = pending.get(key);
   if (task) return task;

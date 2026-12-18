@@ -1,3 +1,4 @@
+import { englishCopy } from "./english";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { schema, type Database } from "@bulten/database";
 import type { BatchSummarizer } from "../ai/types";
@@ -65,8 +66,13 @@ export async function publishWithoutSummary(
 
     const title = item.title.trim();
     const body = excerpt(item.content);
+    const en = await englishCopy({
+      title,
+      whatHappened: body || title,
+      whyItMatters: FALLBACK_WHY,
+    });
     await db.transaction(async (tx) => {
-      await tx
+      const inserted = await tx
         .insert(storySummaries)
         .values({
           storyId: id,
@@ -76,7 +82,13 @@ export async function publishWithoutSummary(
           whyItMatters: FALLBACK_WHY,
           model: FALLBACK_SUMMARY_MODEL,
         })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: storySummaries.id });
+      if (en && inserted.length)
+        await tx
+          .insert(storySummaries)
+          .values({ storyId: id, ...en })
+          .onConflictDoNothing();
       await tx
         .update(stories)
         .set({

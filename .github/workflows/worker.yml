@@ -60,6 +60,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Veritabanı tablolarını günceller, kaynak listesini ve editörü ekler (tekrar çalışması güvenli).
       - run: pnpm db:release
+      - uses: actions/cache@v4
+        if: github.event.repository.private == false
+        with:
+          path: ~/.cache/bulten-translation
+          key: opus-tr-en-q8-v1
+      - name: Prepare local English translator
+        if: github.event.repository.private == false
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          mkdir -p "$RUNNER_TEMP/translation"
+          cp scripts/opus.mjs "$RUNNER_TEMP/translation/"
+          cd "$RUNNER_TEMP/translation"
+          npm install --ignore-scripts --no-audit --no-fund @huggingface/transformers@3.7.2
+          echo "BULTEN_OPUS=$RUNNER_TEMP/translation/opus.mjs" >> "$GITHUB_ENV"
       # GitHub "10 dakikada bir" zamanlamasını yoğunlukta 40-60 dakikaya
       # seyreltiyor. Bu yüzden her çalışma worker'ı 10 dakika arayla 5 kez
       # döndürür; bir sonraki çalışma kuyrukta bekler ve hemen ardından başlar.

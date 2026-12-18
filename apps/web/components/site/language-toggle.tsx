@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { english, retryTranslation } from "@/lib/site/english";
+import { english, instantEnglish, retryTranslation } from "@/lib/site/english";
 import { stopSpeech, speechSupported } from "@/lib/site/speech-player";
 import { COMPANY_SUGGESTIONS } from "@bulten/config/companies";
 
@@ -50,6 +50,16 @@ export function LanguageToggle() {
       if (!raw?.trim() || names.has(raw.trim()) || !/[a-zA-ZçğıöşüÇĞİÖŞÜ]/.test(raw)) return;
       const old = originals.get(node);
       if (old?.output === raw) return;
+      const ready = instantEnglish(raw.trim().replace(/\s+/g, " "));
+      if (ready) {
+        const output = raw.replace(raw.trim(), () => ready);
+        if (output !== raw) {
+          changed.add(node);
+          originals.set(node, { source: raw, output });
+          node.nodeValue = output;
+        }
+        return;
+      }
       count++;
       english(raw)
         .then((value) => {
@@ -95,9 +105,10 @@ export function LanguageToggle() {
       error = false;
       if (active) {
         retryTranslation();
-        setMessage("Translating on this device…");
+        setMessage("");
         visit(document.body, update);
         visit(document.querySelector("title") ?? document.createTextNode(""), update);
+        if (count > 0) setMessage("Translating on this device…");
         observer.observe(document.body, {
           childList: true,
           subtree: true,

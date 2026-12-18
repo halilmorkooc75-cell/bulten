@@ -27,7 +27,7 @@ jobs:
           key: opus-tr-en-q8-v1
       - run: |
           mkdir -p "$RUNNER_TEMP/translation"
-          cp scripts/translate.mjs "$RUNNER_TEMP/translation/"
+          cp scripts/translate.mjs scripts/opus.mjs "$RUNNER_TEMP/translation/"
           cd "$RUNNER_TEMP/translation"
           npm install --ignore-scripts --no-audit --no-fund postgres@3.4.7 @huggingface/transformers@3.7.2
       - run: node "$RUNNER_TEMP/translation/translate.mjs"
