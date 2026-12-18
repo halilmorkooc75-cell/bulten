@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { COMPANIES, findCompaniesInText, getCompany, tradingViewSymbol } from "./companies";
+import {
+  COMPANIES,
+  findCompaniesInText,
+  foldSearchText,
+  getCompany,
+  suggestCompanies,
+  tradingViewSymbol,
+} from "./companies";
 
 describe("şirket profilleri", () => {
   it("slug'lar eşsiz, halka açık şirketlerin SEC numarası var", () => {
@@ -46,5 +53,26 @@ describe("TradingView sembolü", () => {
     for (const company of COMPANIES.filter((c) => c.status === "public")) {
       expect(tradingViewSymbol(company)).toMatch(/^(NASDAQ|NYSE):[A-Z]+$/);
     }
+  });
+});
+
+describe("şirket arama önerileri", () => {
+  it("Türkçe harf farklarını yok sayar", () => {
+    expect(foldSearchText("NVIDIA")).toBe("nvidia");
+    expect(foldSearchText("nvıdıa")).toBe("nvidia");
+    expect(foldSearchText("Nvİdİa")).toBe("nvidia");
+    expect(foldSearchText("Çip  Şirketi Ğ Ö Ü zekâ")).toBe("cip sirketi g o u zeka");
+  });
+
+  it("tek harften itibaren baş harfi tutan şirketleri önerir", () => {
+    const slugs = suggestCompanies("n").map((c) => c.slug);
+    expect(slugs).toEqual(["nvidia"]);
+    expect(suggestCompanies("nadella").map((c) => c.slug)).toEqual(["microsoft"]);
+    expect(suggestCompanies("nvıdıa").map((c) => c.slug)).toEqual(["nvidia"]);
+    expect(suggestCompanies("NVİ").map((c) => c.slug)).toEqual(["nvidia"]);
+    expect(suggestCompanies("open").map((c) => c.slug)).toContain("openai");
+    expect(suggestCompanies("chatgpt").map((c) => c.slug)).toEqual(["openai"]);
+    expect(suggestCompanies("")).toEqual([]);
+    expect(suggestCompanies("zzzz")).toEqual([]);
   });
 });
