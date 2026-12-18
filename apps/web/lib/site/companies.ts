@@ -78,6 +78,21 @@ export function nominalPeriodEnd(isoDate: string) {
   return date.toISOString().slice(0, 10);
 }
 
+/** Dönemin düştüğü takvim yılı ve takvim çeyreği (Oca–Mar = 1 … Eki–Ara = 4). */
+export function calendarQuarterOf(periodEnd: string) {
+  const end = nominalPeriodEnd(periodEnd);
+  return { year: Number(end.slice(0, 4)), quarter: Math.ceil(Number(end.slice(5, 7)) / 3) };
+}
+
+/** Mali yılın bittiği ay adı (ör. "Haziran"); takvim yılıyla bitiyorsa null. */
+export function fiscalYearEndMonth(periodEnd: string) {
+  const end = nominalPeriodEnd(periodEnd);
+  if (end.slice(5, 7) === "12") return null;
+  return new Intl.DateTimeFormat("tr-TR", { month: "long", timeZone: "UTC" }).format(
+    new Date(`${end}T00:00:00Z`),
+  );
+}
+
 /** Mali yıl etiketi: takvim yılıyla bitmeyenlerde bitiş ayı da yazılır. */
 export function fiscalYearLabel(row: Pick<CompanyFinancialRow, "fiscalYear" | "periodEnd">) {
   const end = nominalPeriodEnd(row.periodEnd);
