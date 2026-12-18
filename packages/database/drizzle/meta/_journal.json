@@ -78,6 +78,13 @@
       "when": 1797576045020,
       "tag": "0010_subscriber_companies",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797588814840,
+      "tag": "0011_company_reports",
+      "breakpoints": true
     }
   ]
 }

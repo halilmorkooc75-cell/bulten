@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { schema, type Database } from "@bulten/database";
 
 export type CompanyFinancialRow = typeof schema.companyFinancials.$inferSelect;
@@ -75,25 +75,46 @@ export function fiscalYearLabel(row: Pick<CompanyFinancialRow, "fiscalYear" | "p
   return `${row.fiscalYear} (${monthName})`;
 }
 
-export type CompanyQuarterRow = typeof schema.companyQuarterlyFinancials.$inferSelect;
+export type CompanyReportRow = Omit<typeof schema.companyReports.$inferSelect, "statements">;
+export type CompanyReport = typeof schema.companyReports.$inferSelect;
 
-/** Şirketin son çeyrekleri (yeniden eskiye); tablo yoksa boş liste. */
-export async function getCompanyQuarters(
-  db: Database,
-  slug: string,
-  limit = 12,
-): Promise<CompanyQuarterRow[]> {
+/** Şirketin son 5 yıllık SEC raporları (tablolar olmadan), yeniden eskiye. */
+export async function listCompanyReports(db: Database, slug: string): Promise<CompanyReportRow[]> {
+  const { companyReports: t } = schema;
   try {
     return await db
-      .select()
-      .from(schema.companyQuarterlyFinancials)
-      .where(eq(schema.companyQuarterlyFinancials.companySlug, slug))
-      .orderBy(desc(schema.companyQuarterlyFinancials.periodEnd))
-      .limit(limit);
+      .select({
+        accession: t.accession,
+        companySlug: t.companySlug,
+        form: t.form,
+        periodEnd: t.periodEnd,
+        filedAt: t.filedAt,
+        fiscalYear: t.fiscalYear,
+        fiscalQuarter: t.fiscalQuarter,
+        documentUrl: t.documentUrl,
+        fetchedAt: t.fetchedAt,
+      })
+      .from(t)
+      .where(eq(t.companySlug, slug))
+      .orderBy(desc(t.periodEnd), asc(t.filedAt));
   } catch (error) {
-    console.warn(`[companies] ${slug} çeyrekleri okunamadı: ${(error as Error).message}`);
+    console.warn(`[companies] ${slug} raporları okunamadı: ${(error as Error).message}`);
     return [];
   }
+}
+
+export async function getCompanyReport(
+  db: Database,
+  slug: string,
+  accession: string,
+): Promise<CompanyReport | null> {
+  const { companyReports: t } = schema;
+  const [row] = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.companySlug, slug), eq(t.accession, accession)))
+    .limit(1);
+  return row ?? null;
 }
 
 function shortMonth(isoDate: string) {
@@ -104,21 +125,25 @@ function shortMonth(isoDate: string) {
   }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-/**
- * Çeyrek etiketi. Mali yılı takvim yılıyla aynı olan şirketlerde "2026 3. çeyrek";
- * olmayanlarda (NVIDIA) bitiş ayı da yazılır: "2027 mali yılı 3. çeyrek (Eki 2026)".
- */
-export function quarterLabel(
-  row: Pick<CompanyQuarterRow, "fiscalYear" | "fiscalQuarter" | "periodEnd">,
+/** Mali yılı takvim yılıyla aynı mı (Aralık'ta biten yıl). */
+export function isCalendarYear(
+  row: Pick<CompanyReportRow, "fiscalYear" | "fiscalQuarter" | "periodEnd">,
 ) {
   const month = Number(row.periodEnd.slice(5, 7));
-  const calendar =
-    month === row.fiscalQuarter * 3 && Number(row.periodEnd.slice(0, 4)) === row.fiscalYear;
-  if (calendar) return `${row.fiscalYear} ${row.fiscalQuarter}. çeyrek`;
-  return `${row.fiscalYear} mali yılı ${row.fiscalQuarter}. çeyrek (${shortMonth(row.periodEnd)})`;
+  return month === row.fiscalQuarter * 3 && Number(row.periodEnd.slice(0, 4)) === row.fiscalYear;
 }
 
-/** Kısa çeyrek etiketi: "Ç3 2026". */
-export function quarterShortLabel(row: Pick<CompanyQuarterRow, "fiscalYear" | "fiscalQuarter">) {
-  return `Ç${row.fiscalQuarter} ${row.fiscalYear}`;
+/**
+ * Rapor etiketi: "2026 3. çeyrek" ya da mali yılı farklı şirketlerde
+ * "2027 mali yılı 3. çeyrek (Eki 2026)". Yıllık rapor (10-K) 4. çeyreği kapsar.
+ */
+export function reportLabel(
+  row: Pick<CompanyReportRow, "fiscalYear" | "fiscalQuarter" | "periodEnd" | "form">,
+) {
+  const part = row.form.startsWith("10-K")
+    ? "yıllık rapor (4. çeyrek)"
+    : `${row.fiscalQuarter}. çeyrek`;
+  const amended = row.form.endsWith("/A") ? ", düzeltme" : "";
+  if (isCalendarYear(row)) return `${row.fiscalYear} ${part}${amended}`;
+  return `${row.fiscalYear} mali yılı ${part} (${shortMonth(row.periodEnd)})${amended}`;
 }

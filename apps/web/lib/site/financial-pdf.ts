@@ -4,69 +4,28 @@ import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { Company } from "@bulten/config/companies";
+import type { FinancialStatement } from "@bulten/database";
 import { brand } from "@bulten/email-templates";
-import { quarterLabel, quarterShortLabel, type CompanyQuarterRow } from "./companies";
+import { reportLabel, type CompanyReport } from "./companies";
 
 /**
- * Çeyreklik bilanço PDF'leri. SEC raporları HTML olduğu için indirilebilir
- * belgeyi sitede, SEC'ten çekilen rakamlardan biz üretiriz. Türkçe
- * karakterler için DejaVu Sans gömülür (yalnız kullanılan harfler).
+ * Bir SEC raporundaki (10-Q / 10-K) mali tabloların tamamı, özetlenmeden,
+ * PDF olarak. Tablolar SEC'in raporla birlikte yayımladığı tablo
+ * sayfalarından gelir; kalemler şirketin kullandığı (İngilizce) adlarla
+ * kalır, başlıklar ve tarihler Türkçeleştirilir. Türkçe karakterler için
+ * DejaVu Sans gömülür (yalnız kullanılan harfler).
  */
-
-type Metric = Exclude<
-  keyof CompanyQuarterRow,
-  | "companySlug"
-  | "periodStart"
-  | "periodEnd"
-  | "fiscalYear"
-  | "fiscalQuarter"
-  | "currency"
-  | "derived"
-  | "form"
-  | "filedAt"
-  | "sourceUrl"
-  | "fetchedAt"
->;
-
-const METRICS: { key: Metric; label: string }[] = [
-  { key: "revenue", label: "Gelir" },
-  { key: "operatingIncome", label: "Faaliyet kârı" },
-  { key: "netIncome", label: "Net kâr" },
-  { key: "totalAssets", label: "Toplam varlıklar" },
-  { key: "totalLiabilities", label: "Toplam yükümlülükler" },
-  { key: "equity", label: "Özkaynaklar" },
-  { key: "cash", label: "Nakit ve benzerleri" },
-  { key: "epsDiluted", label: "Hisse başı kâr (seyreltilmiş)" },
-];
 
 const INK = rgb(0.07, 0.09, 0.15);
 const MUTED = rgb(0.42, 0.45, 0.5);
 const LINE = rgb(0.86, 0.87, 0.89);
-const NEGATIVE = rgb(0.72, 0.11, 0.11);
+const SHADE = rgb(0.96, 0.97, 0.98);
 const ACCENT = rgb(0.15, 0.39, 0.92);
 
-const millions = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
-const decimals = new Intl.NumberFormat("tr-TR", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const percent = new Intl.NumberFormat("tr-TR", {
-  style: "percent",
-  maximumFractionDigits: 1,
-  signDisplay: "exceptZero",
-});
-
-/** Tutarlar milyon birim olarak yazılır; hisse başı kâr kuruşuyla. */
-function cell(metric: Metric, value: number | null) {
-  if (value === null) return "—";
-  return metric === "epsDiluted" ? decimals.format(value) : millions.format(value / 1e6);
-}
-
-function longDate(isoDate: string) {
-  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "UTC" }).format(
-    new Date(`${isoDate}T00:00:00Z`),
-  );
-}
+const PORTRAIT: [number, number] = [595.28, 841.89];
+const LANDSCAPE: [number, number] = [841.89, 595.28];
+const MARGIN = 40;
+const FOOTER_SPACE = 46;
 
 type Fonts = { regular: PDFFont; bold: PDFFont };
 
@@ -83,32 +42,64 @@ async function loadFonts(doc: PDFDocument): Promise<Fonts> {
   };
 }
 
-function text(
-  page: PDFPage,
-  value: string,
-  x: number,
-  y: number,
-  font: PDFFont,
-  size: number,
-  options: { color?: ReturnType<typeof rgb>; align?: "left" | "right"; maxWidth?: number } = {},
-) {
-  let s = value;
-  if (options.maxWidth) {
-    while (s.length > 1 && font.widthOfTextAtSize(s, size) > options.maxWidth) {
-      s = s.slice(0, -2) + "…";
-    }
-  }
-  const width = font.widthOfTextAtSize(s, size);
-  page.drawText(s, {
-    x: options.align === "right" ? x - width : x,
-    y,
-    size,
-    font,
-    color: options.color ?? INK,
-  });
+function longDate(isoDate: string) {
+  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "UTC" }).format(
+    new Date(`${isoDate}T00:00:00Z`),
+  );
 }
 
-/** Uzun metni verilen genişlikte satırlara böler. */
+/** Tablo adının Türkçesi; bilinmiyorsa raporda geçen ad. */
+export function statementTitleTr(title: string): string {
+  const t = title.toLowerCase();
+  if (t.includes("comprehensive income")) return "Kapsamlı gelir tablosu";
+  if (t.includes("cash flow")) return "Nakit akış tablosu";
+  if (t.includes("balance sheet") || t.includes("financial position")) return "Bilanço";
+  if (/equity|stockholders|shareholders/.test(t)) return "Özkaynak değişim tablosu";
+  if (/income|operations|earnings/.test(t)) return "Gelir tablosu";
+  return title;
+}
+
+const MONTHS: Record<string, string> = {
+  jan: "Oca",
+  feb: "Şub",
+  mar: "Mar",
+  apr: "Nis",
+  may: "May",
+  jun: "Haz",
+  jul: "Tem",
+  aug: "Ağu",
+  sep: "Eyl",
+  oct: "Eki",
+  nov: "Kas",
+  dec: "Ara",
+};
+
+/** "3 Months Ended · Oct. 25, 2026" → "3 aylık · 25 Eki 2026". */
+export function columnTr(column: string): string {
+  return column
+    .replace(/(\d+) Months? Ended/gi, "$1 aylık")
+    .replace(
+      /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}), (\d{4})/g,
+      (_, m: string, d: string, y: string) => `${d} ${MONTHS[m.toLowerCase()]} ${y}`,
+    );
+}
+
+/** "shares in Millions, $ in Millions" → "hisse adedi milyon, tutarlar milyon $". */
+export function unitTr(unit: string): string {
+  return unit
+    .replace(/\$ in Millions/gi, "tutarlar milyon $")
+    .replace(/\$ in Thousands/gi, "tutarlar bin $")
+    .replace(/\$ in Billions/gi, "tutarlar milyar $")
+    .replace(/shares in Millions/gi, "hisse adedi milyon")
+    .replace(/shares in Thousands/gi, "hisse adedi bin");
+}
+
+function fit(value: string, font: PDFFont, size: number, maxWidth: number) {
+  let s = value;
+  while (s.length > 1 && font.widthOfTextAtSize(s, size) > maxWidth) s = s.slice(0, -2) + "…";
+  return s;
+}
+
 function wrap(value: string, font: PDFFont, size: number, width: number) {
   const lines: string[] = [];
   let line = "";
@@ -122,237 +113,318 @@ function wrap(value: string, font: PDFFont, size: number, width: number) {
     }
   }
   if (line) lines.push(line);
-  return lines;
+  return lines.map((l) => fit(l, font, size, width));
 }
 
-function header(page: PDFPage, fonts: Fonts, title: string, subtitle: string, margin: number) {
-  const { width, height } = page.getSize();
-  let y = height - margin;
-  text(page, brand.name.toLocaleUpperCase("tr-TR"), margin, y, fonts.bold, 10, { color: ACCENT });
-  text(page, "Yapay zekâ şirketleri · çeyreklik bilanço", width - margin, y, fonts.regular, 8, {
-    color: MUTED,
-    align: "right",
-  });
-  y -= 30;
-  text(page, title, margin, y, fonts.bold, 18, { maxWidth: width - 2 * margin });
-  y -= 18;
-  text(page, subtitle, margin, y, fonts.regular, 9.5, { color: MUTED });
-  y -= 14;
-  page.drawLine({
-    start: { x: margin, y },
-    end: { x: width - margin, y },
-    thickness: 0.8,
-    color: LINE,
-  });
-  return y - 22;
+function draw(
+  page: PDFPage,
+  value: string,
+  x: number,
+  y: number,
+  font: PDFFont,
+  size: number,
+  color = INK,
+  align: "left" | "right" = "left",
+) {
+  const width = font.widthOfTextAtSize(value, size);
+  page.drawText(value, { x: align === "right" ? x - width : x, y, size, font, color });
 }
 
-function footer(page: PDFPage, fonts: Fonts, notes: string[], margin: number, siteUrl: string) {
-  const { width } = page.getSize();
-  const lines = notes.flatMap((note) => wrap(note, fonts.regular, 7.5, width - 2 * margin));
-  let y = margin + 12 + lines.length * 10;
-  page.drawLine({
-    start: { x: margin, y: y + 6 },
-    end: { x: width - margin, y: y + 6 },
-    thickness: 0.5,
-    color: LINE,
-  });
-  for (const line of lines) {
-    y -= 10;
-    text(page, line, margin, y, fonts.regular, 7.5, { color: MUTED });
-  }
-  text(page, siteUrl, margin, margin - 4, fonts.regular, 7.5, { color: ACCENT });
-  const generated = new Intl.DateTimeFormat("tr-TR", {
-    dateStyle: "long",
-    timeZone: "Europe/Istanbul",
-  }).format(new Date());
-  text(page, `Oluşturulma: ${generated}`, width - margin, margin - 4, fonts.regular, 7.5, {
-    color: MUTED,
-    align: "right",
-  });
-}
+class Writer {
+  page!: PDFPage;
+  y = 0;
+  constructor(
+    private doc: PDFDocument,
+    readonly fonts: Fonts,
+  ) {}
 
-function commonNotes(rows: CompanyQuarterRow[]) {
-  const notes = [
-    "Kaynak: ABD Menkul Kıymetler ve Borsa Komisyonu (SEC) EDGAR, şirketin 10-Q (çeyreklik) ve 10-K (yıllık) raporlarındaki XBRL verileri. Gelir, kâr ve hisse başı kâr çeyrek boyunca; varlık, yükümlülük, özkaynak ve nakit çeyrek sonundaki değerlerdir.",
-  ];
-  if (rows.some((r) => r.derived)) {
-    notes.push(
-      "4. çeyrek rakamları şirketler tarafından ayrıca raporlanmaz; yıllık rakamdan ilk üç çeyrek çıkarılarak hesaplanmıştır. Hisse başı kâr bu yolla hesaplanamadığı için boş bırakılmıştır.",
+  newPage(size: [number, number]) {
+    this.page = this.doc.addPage(size);
+    this.y = this.page.getHeight() - MARGIN;
+    draw(
+      this.page,
+      brand.name.toLocaleUpperCase("tr-TR"),
+      MARGIN,
+      this.y,
+      this.fonts.bold,
+      9,
+      ACCENT,
     );
+    this.y -= 22;
   }
-  notes.push(
-    `Bu belge ${brand.name} tarafından resmi verilerden otomatik olarak hazırlanmıştır; şirketin resmi raporu değildir ve yatırım tavsiyesi niteliği taşımaz.`,
-  );
-  return notes;
+
+  get width() {
+    return this.page.getWidth() - 2 * MARGIN;
+  }
+
+  fits(height: number) {
+    return this.y - height >= MARGIN + FOOTER_SPACE;
+  }
+
+  line(y: number, thickness = 0.4, color = LINE) {
+    this.page.drawLine({
+      start: { x: MARGIN, y },
+      end: { x: MARGIN + this.width, y },
+      thickness,
+      color,
+    });
+  }
 }
 
-/** Tüm çeyrekler tek sayfada (yatay A4): satırlar kalemler, sütunlar çeyrekler. */
-export async function buildQuartersPdf(
-  company: Company,
-  rows: CompanyQuarterRow[],
-  pageUrl: string,
-): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`${company.name} çeyreklik bilanço`);
-  doc.setAuthor(brand.name);
-  doc.setLanguage("tr-TR");
-  const fonts = await loadFonts(doc);
-  const page = doc.addPage([841.89, 595.28]);
-  const margin = 36;
-  const ordered = [...rows].reverse();
-  const currency = rows[0]!.currency;
-  let y = header(
-    page,
-    fonts,
-    `${company.name}: çeyreklik bilanço özeti`,
-    `Son ${rows.length} çeyrek · ${quarterLabel(ordered[0]!)} – ${quarterLabel(rows[0]!)} · tutarlar milyon ${currency}`,
-    margin,
+function drawStatement(w: Writer, statement: FinancialStatement, heading: string) {
+  const n = statement.columns.length || Math.max(1, ...statement.rows.map((r) => r.values.length));
+  const size: [number, number] = n > 4 ? LANDSCAPE : PORTRAIT;
+  const fontSize = n > 7 ? 7 : n > 4 ? 7.5 : 8.5;
+  const lineHeight = fontSize + 3;
+  const { regular, bold } = w.fonts;
+
+  w.newPage(size);
+  const colWidth = Math.min(95, (w.width * (n > 4 ? 0.68 : 0.55)) / n);
+  const labelWidth = w.width - colWidth * n - 8;
+  const columnRight = (i: number) => MARGIN + labelWidth + 8 + colWidth * (i + 1) - 2;
+  const headerLines = statement.columns.map((c) =>
+    columnTr(c)
+      .split(" · ")
+      .flatMap((part) => wrap(part, bold, fontSize - 0.5, colWidth - 6)),
   );
+  const headerHeight = Math.max(1, ...headerLines.map((l) => l.length)) * lineHeight + 6;
 
-  const { width } = page.getSize();
-  const labelWidth = 150;
-  const colWidth = (width - 2 * margin - labelWidth) / ordered.length;
-  const size = ordered.length > 8 ? 7.5 : 8.5;
+  const drawTitle = (continued: boolean) => {
+    draw(
+      w.page,
+      `${statementTitleTr(statement.title)}${continued ? " (devam)" : ""}`,
+      MARGIN,
+      w.y,
+      bold,
+      14,
+    );
+    w.y -= 14;
+    const sub = [statement.title, unitTr(statement.unit)].filter(Boolean).join(" · ");
+    draw(w.page, fit(sub, regular, 8.5, w.width), MARGIN, w.y, regular, 8.5, MUTED);
+    w.y -= 16;
+    // Sütun başlıkları
+    headerLines.forEach((lines, i) => {
+      lines.forEach((text, k) => {
+        draw(
+          w.page,
+          text,
+          columnRight(i),
+          w.y - k * lineHeight,
+          bold,
+          fontSize - 0.5,
+          MUTED,
+          "right",
+        );
+      });
+    });
+    w.y -= headerHeight;
+    w.line(w.y + lineHeight - 2, 0.8);
+    w.y -= 4;
+  };
 
-  text(page, "Kalem", margin, y, fonts.bold, size, { color: MUTED });
-  ordered.forEach((row, i) => {
-    const right = margin + labelWidth + colWidth * (i + 1) - 4;
-    text(page, quarterShortLabel(row), right, y, fonts.bold, size, {
-      color: MUTED,
-      align: "right",
-    });
-    text(page, row.periodEnd.slice(0, 7), right, y - 10, fonts.regular, size - 1, {
-      color: MUTED,
-      align: "right",
-    });
-  });
-  y -= 26;
-  for (const metric of METRICS) {
-    page.drawLine({
-      start: { x: margin, y: y + 12 },
-      end: { x: width - margin, y: y + 12 },
-      thickness: 0.4,
-      color: LINE,
-    });
-    y -= 6;
-    const label = metric.key === "epsDiluted" ? `${metric.label}, ${currency}` : metric.label;
-    text(page, label, margin, y, fonts.regular, size, { maxWidth: labelWidth - 8 });
-    ordered.forEach((row, i) => {
-      const value = row[metric.key];
-      text(
-        page,
-        cell(metric.key, value),
-        margin + labelWidth + colWidth * (i + 1) - 4,
-        y,
-        fonts.regular,
-        size,
-        {
-          align: "right",
-          color: value !== null && value < 0 ? NEGATIVE : INK,
-        },
+  draw(
+    w.page,
+    heading,
+    MARGIN + w.width,
+    w.page.getHeight() - MARGIN,
+    regular,
+    7.5,
+    MUTED,
+    "right",
+  );
+  drawTitle(false);
+
+  statement.rows.forEach((row, index) => {
+    const font = row.kind === "row" ? regular : bold;
+    const labelLines = wrap(row.label, font, fontSize, labelWidth);
+    const height = labelLines.length * lineHeight + 3;
+    if (!w.fits(height)) {
+      w.newPage(size);
+      draw(
+        w.page,
+        heading,
+        MARGIN + w.width,
+        w.page.getHeight() - MARGIN,
+        regular,
+        7.5,
+        MUTED,
+        "right",
+      );
+      drawTitle(true);
+    }
+    if (row.kind === "total") w.line(w.y + lineHeight - 1);
+    else if (index % 2 === 1 && row.kind === "row") {
+      w.page.drawRectangle({
+        x: MARGIN,
+        y: w.y - (labelLines.length - 1) * lineHeight - 3,
+        width: w.width,
+        height: labelLines.length * lineHeight + 1,
+        color: SHADE,
+      });
+    }
+    labelLines.forEach((text, k) => {
+      draw(
+        w.page,
+        text,
+        MARGIN + (row.kind === "row" ? 6 : 0),
+        w.y - k * lineHeight,
+        font,
+        fontSize,
       );
     });
-    y -= 18;
-  }
-
-  footer(page, fonts, commonNotes(rows), margin, pageUrl);
-  return doc.save();
+    row.values.forEach((value, i) => {
+      if (!value || i >= n) return;
+      const isNegative = value.includes("(");
+      draw(
+        w.page,
+        fit(value, font, fontSize, colWidth - 4),
+        columnRight(i),
+        w.y,
+        font,
+        fontSize,
+        isNegative ? rgb(0.72, 0.11, 0.11) : INK,
+        "right",
+      );
+    });
+    w.y -= height;
+  });
 }
 
-/** Tek çeyrek (dikey A4): geçen yılın aynı çeyreğiyle karşılaştırmalı. */
-export async function buildQuarterPdf(
+function footer(doc: PDFDocument, fonts: Fonts, source: string) {
+  const pages = doc.getPages();
+  pages.forEach((page, i) => {
+    const width = page.getWidth();
+    page.drawLine({
+      start: { x: MARGIN, y: MARGIN + 18 },
+      end: { x: width - MARGIN, y: MARGIN + 18 },
+      thickness: 0.5,
+      color: LINE,
+    });
+    draw(
+      page,
+      fit(source, fonts.regular, 7, width - 2 * MARGIN - 80),
+      MARGIN,
+      MARGIN + 6,
+      fonts.regular,
+      7,
+      MUTED,
+    );
+    draw(
+      page,
+      `Sayfa ${i + 1} / ${pages.length}`,
+      width - MARGIN,
+      MARGIN + 6,
+      fonts.regular,
+      7,
+      MUTED,
+      "right",
+    );
+    draw(
+      page,
+      `${brand.name} tarafından SEC verilerinden otomatik hazırlanmıştır; yatırım tavsiyesi değildir.`,
+      MARGIN,
+      MARGIN - 4,
+      fonts.regular,
+      7,
+      MUTED,
+    );
+  });
+}
+
+/** Rapordaki bütün mali tablolar; ilk sayfa künye ve içindekiler. */
+export async function buildReportPdf(
   company: Company,
-  row: CompanyQuarterRow,
-  previousYear: CompanyQuarterRow | undefined,
+  report: CompanyReport,
   pageUrl: string,
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${company.name} ${quarterLabel(row)} bilançosu`);
+  const label = reportLabel(report);
+  doc.setTitle(`${company.name} ${label} mali tablolar`);
   doc.setAuthor(brand.name);
   doc.setLanguage("tr-TR");
   const fonts = await loadFonts(doc);
-  const page = doc.addPage([595.28, 841.89]);
-  const margin = 48;
-  const { width } = page.getSize();
-  let y = header(
-    page,
-    fonts,
-    `${company.name}: ${quarterLabel(row)}`,
-    `Dönem: ${longDate(row.periodStart)} – ${longDate(row.periodEnd)} · tutarlar milyon ${row.currency}`,
-    margin,
-  );
+  const w = new Writer(doc, fonts);
+  const { regular, bold } = fonts;
 
-  const cols = [width - margin - 190, width - margin - 95, width - margin];
-  text(page, "Kalem", margin, y, fonts.bold, 9, { color: MUTED });
-  text(page, quarterShortLabel(row), cols[0]!, y, fonts.bold, 9, { color: MUTED, align: "right" });
-  text(
-    page,
-    previousYear ? quarterShortLabel(previousYear) : "Geçen yıl",
-    cols[1]!,
-    y,
-    fonts.bold,
-    9,
-    {
-      color: MUTED,
-      align: "right",
-    },
+  // Künye
+  w.newPage(PORTRAIT);
+  w.y -= 10;
+  draw(w.page, company.name, MARGIN, w.y, bold, 24);
+  w.y -= 26;
+  draw(
+    w.page,
+    `${label[0]!.toLocaleUpperCase("tr-TR")}${label.slice(1)}`,
+    MARGIN,
+    w.y,
+    regular,
+    14,
   );
-  text(page, "Yıllık değişim", cols[2]!, y, fonts.bold, 9, { color: MUTED, align: "right" });
-  y -= 8;
-  for (const metric of METRICS) {
-    page.drawLine({
-      start: { x: margin, y },
-      end: { x: width - margin, y },
-      thickness: 0.4,
-      color: LINE,
-    });
-    y -= 18;
-    const value = row[metric.key];
-    const before = previousYear?.[metric.key] ?? null;
-    const label = metric.key === "epsDiluted" ? `${metric.label}, ${row.currency}` : metric.label;
-    text(page, label, margin, y, fonts.regular, 10);
-    text(page, cell(metric.key, value), cols[0]!, y, fonts.bold, 10, {
-      align: "right",
-      color: value !== null && value < 0 ? NEGATIVE : INK,
-    });
-    text(page, cell(metric.key, before), cols[1]!, y, fonts.regular, 10, {
-      align: "right",
-      color: MUTED,
-    });
-    const change =
-      value !== null && before !== null && before > 0 ? (value - before) / before : null;
-    text(page, change === null ? "—" : percent.format(change), cols[2]!, y, fonts.regular, 10, {
-      align: "right",
-      color: change !== null && change < 0 ? NEGATIVE : INK,
-    });
-    y -= 8;
-  }
-  page.drawLine({
-    start: { x: margin, y },
-    end: { x: width - margin, y },
-    thickness: 0.4,
-    color: LINE,
-  });
-
-  y -= 28;
-  const facts = [
+  w.y -= 18;
+  draw(w.page, "Mali tablolar (tam metin)", MARGIN, w.y, regular, 11, MUTED);
+  w.y -= 26;
+  w.line(w.y + 10, 0.8);
+  const facts: [string, string][] = [
     [
-      "Rapor",
-      row.derived ? `${row.form ?? "10-K"} (yıllık rapordan hesaplandı)` : (row.form ?? "10-Q"),
+      "Rapor türü",
+      report.form.startsWith("10-K")
+        ? `${report.form} (yıllık rapor)`
+        : `${report.form} (çeyreklik rapor)`,
     ],
-    ["Rapor tarihi", row.filedAt ? longDate(row.filedAt) : "—"],
-    ["Resmi rapor", row.sourceUrl ?? "—"],
+    ["Dönem sonu", longDate(report.periodEnd)],
+    ["SEC'e veriliş", longDate(report.filedAt)],
+    ["SEC kayıt no", report.accession],
   ];
-  for (const [label, value] of facts) {
-    text(page, label!, margin, y, fonts.regular, 9, { color: MUTED });
-    text(page, value!, margin + 90, y, fonts.regular, 9, {
-      color: label === "Resmi rapor" && row.sourceUrl ? ACCENT : INK,
-      maxWidth: width - 2 * margin - 90,
-    });
-    y -= 15;
+  for (const [key, value] of facts) {
+    draw(w.page, key, MARGIN, w.y, regular, 9.5, MUTED);
+    draw(w.page, value, MARGIN + 110, w.y, regular, 9.5);
+    w.y -= 16;
+  }
+  draw(w.page, "Resmi rapor", MARGIN, w.y, regular, 9.5, MUTED);
+  draw(
+    w.page,
+    fit(report.documentUrl, regular, 8, w.width - 110),
+    MARGIN + 110,
+    w.y,
+    regular,
+    8,
+    ACCENT,
+  );
+  w.y -= 30;
+
+  draw(w.page, "İçindekiler", MARGIN, w.y, bold, 11);
+  w.y -= 18;
+  if (report.statements.length === 0) {
+    draw(
+      w.page,
+      "Bu raporun tabloları SEC'te makinece okunabilir biçimde bulunamadı.",
+      MARGIN,
+      w.y,
+      regular,
+      9.5,
+      MUTED,
+    );
+    w.y -= 16;
+  }
+  report.statements.forEach((s, i) => {
+    draw(w.page, `${i + 1}. ${statementTitleTr(s.title)}`, MARGIN, w.y, regular, 10);
+    draw(w.page, fit(s.title, regular, 8, w.width - 200), MARGIN + 190, w.y, regular, 8, MUTED);
+    w.y -= 15;
+  });
+  w.y -= 14;
+  for (const note of [
+    "Tablolar şirketin SEC'e verdiği rapordan, özetlenmeden ve rakamlara dokunulmadan alınmıştır. Kalem adları şirketin kullandığı İngilizce adlarla bırakılmıştır.",
+    "Parantez içindeki rakamlar eksi değerdir. Yıllık raporda (10-K) gelir tablosu 4. çeyreği değil yılın tamamını gösterir.",
+  ]) {
+    for (const line of wrap(note, regular, 8.5, w.width)) {
+      draw(w.page, line, MARGIN, w.y, regular, 8.5, MUTED);
+      w.y -= 12;
+    }
+    w.y -= 4;
   }
 
-  footer(page, fonts, commonNotes([row]), margin, pageUrl);
+  const heading = `${company.name} · ${label}`;
+  for (const statement of report.statements) drawStatement(w, statement, heading);
+
+  footer(doc, fonts, `Kaynak: ABD SEC EDGAR, ${report.form} (${report.accession}) · ${pageUrl}`);
   return doc.save();
 }
