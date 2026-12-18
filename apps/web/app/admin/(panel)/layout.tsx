@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { requireAdmin } from "@/lib/auth/session";
+import { getDb } from "@/lib/db";
+import { openReportCount } from "@/lib/reports";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { logout } from "../(auth)/actions";
 
@@ -14,10 +16,21 @@ const nav = [
   { href: "/admin", label: "Gelen kutusu" },
   { href: "/admin/bultenler", label: "Bültenler" },
   { href: "/admin/hikaye/yeni", label: "Haber ekle" },
+  { href: "/admin/sikayetler", label: "Şikayetler" },
 ];
+
+/** Bekleyen şikayet sayısı; tablo henüz oluşmadıysa (şema güncellemesi gelmeden) 0. */
+async function pendingReports(): Promise<number> {
+  try {
+    return await openReportCount(getDb());
+  } catch {
+    return 0;
+  }
+}
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const admin = await requireAdmin();
+  const reportCount = await pendingReports();
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="border-b border-gray-200 bg-white">
@@ -29,6 +42,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             {nav.map((item) => (
               <Link key={item.href} href={item.href} className="text-gray-700 hover:text-gray-950">
                 {item.label}
+                {item.href === "/admin/sikayetler" && reportCount > 0 && (
+                  <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">
+                    {reportCount}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>

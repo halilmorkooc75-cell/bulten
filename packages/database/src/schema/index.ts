@@ -7,5 +7,6 @@ export * from "./admin";
 export * from "./members";
 export * from "./usage";
 export * from "./companies";
+export * from "./reports";
 export * from "./relations";
 export { EMBEDDING_DIMENSIONS } from "./stories";

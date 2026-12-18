@@ -20,6 +20,7 @@ import { passwordProblem } from "@/lib/password-rules";
 import { clientIp, siteUrl } from "@/lib/site/request";
 import { parseKeywords } from "@bulten/config/topics";
 import { listPublicCategories } from "@/lib/site/stories";
+import { createStoryReport, hashIp, isReportReason, REPORT_NOTE_MAX } from "@/lib/reports";
 import {
   confirmSubscription,
   normalizeEmail,
@@ -243,4 +244,42 @@ export async function preferencesAction(formData: FormData): Promise<void> {
     : false;
   const params = new URLSearchParams({ token, durum: done ? "kaydedildi" : "gecersiz" });
   redirect(`/abonelik/tercihler?${params.toString()}`);
+}
+
+/**
+ * Haber sayfasındaki "Bu haberi şikayet et" formu. Giriş gerekmez; üye
+ * girişliyse kim olduğu da kaydedilir. Şikayet admin panelinde görünür.
+ */
+export async function reportStoryAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (String(formData.get("website") ?? "")) return { sent: true };
+  const storyId = z.uuid().safeParse(formData.get("storyId"));
+  const reason = formData.get("reason");
+  if (!storyId.success) return { error: "Haber bulunamadı." };
+  if (!isReportReason(reason)) return { error: "Lütfen bir şikayet nedeni seçin." };
+  const note = String(formData.get("note") ?? "").trim();
+  if (reason === "other" && note.length < 5) {
+    return { error: '"Diğer" seçtiyseniz sorunu kısaca yazın.' };
+  }
+  if (note.length > REPORT_NOTE_MAX) {
+    return { error: `Açıklama en çok ${REPORT_NOTE_MAX} karakter olabilir.` };
+  }
+
+  try {
+    const member = await getCurrentMember();
+    const result = await createStoryReport(getDb(), {
+      storyId: storyId.data,
+      reason,
+      note,
+      subscriberId: member?.id ?? null,
+      ipHash: hashIp(await clientIp()),
+    });
+    if (result === "not_found") return { error: "Bu haber artık yayında değil." };
+    if (result === "limit") {
+      return { error: "Kısa sürede çok fazla şikayet gönderdiniz. Biraz sonra tekrar deneyin." };
+    }
+    return { sent: true };
+  } catch (error) {
+    console.error("[sikayet] kaydedilemedi", error);
+    return { error: "Şikayetiniz şu an kaydedilemedi. Birkaç dakika sonra tekrar deneyin." };
+  }
 }
