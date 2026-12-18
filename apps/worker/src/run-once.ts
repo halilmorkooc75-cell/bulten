@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { Queue, type Job } from "bullmq";
 import {
   ISSUE_INTRO_QUEUE,
@@ -13,7 +13,7 @@ import { emailTransport } from "@bulten/config/email";
 import { refreshCompanyFinancials } from "./companies/sec";
 import { createMailer, type Mailer } from "./email/mailer";
 import { env } from "./env";
-import { fetchSource, SUMMARIZE_DELAY_MS } from "./jobs/ingest";
+import { fetchSource } from "./jobs/ingest";
 import { writeIssueIntro } from "./pipeline/intro";
 import { sendInstantAlerts } from "./pipeline/send-instant";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
@@ -21,7 +21,7 @@ import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize"
 
 /**
  * Ücretsiz barındırma için tek seferlik çalışma: sürekli açık bir sunucu
- * yerine zamanlanmış bir görev (ör. GitHub Actions) bunu saatte bir çağırır.
+ * yerine zamanlanmış bir görev (ör. GitHub Actions) bunu sık sık çağırır.
  *
  * Sırasıyla: kaynakları tarar, bekleyen hikâyeleri özetler, admin panelinin
  * kuyruğa bıraktığı işleri (giriş yazısı, test e-postası) yapar ve zamanı
@@ -94,6 +94,9 @@ async function summarize() {
     console.warn("[summarize] yapay zekâ anahtarı yok: özetleme atlandı.");
     return;
   }
+  // Sürekli çalışan worker'daki 10 dakikalık bekleme burada yok: toplama adımı
+  // tüm kaynakları az önce taradı, yani aynı haberin diğer kaynakları da geldi.
+  // Böylece yeni haber, bir sonraki turu beklemeden aynı turda yayına çıkar.
   const now = new Date();
   const pending = await db
     .select({ id: schema.stories.id })
@@ -101,8 +104,6 @@ async function summarize() {
     .where(
       and(
         eq(schema.stories.status, "new"),
-        // Diğer kaynakların da aynı haberi getirmesi için kısa bir bekleme.
-        lte(schema.stories.firstSeenAt, new Date(now.getTime() - SUMMARIZE_DELAY_MS)),
         gte(schema.stories.firstSeenAt, new Date(now.getTime() - SUMMARY_LOOKBACK_MS)),
       ),
     )
