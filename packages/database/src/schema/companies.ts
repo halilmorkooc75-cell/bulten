@@ -1,5 +1,6 @@
 import {
   bigint,
+  doublePrecision,
   date,
   integer,
   pgTable,
@@ -33,6 +34,8 @@ export const companyFinancials = pgTable(
     totalLiabilities: money("total_liabilities"),
     equity: money("equity"),
     cash: money("cash"),
+    /** Seyreltilmiş hisse başına kâr (raporlama para biriminde). */
+    epsDiluted: doublePrecision("eps_diluted"),
     /** Kaynak rapor türü: 10-K, 20-F... */
     form: varchar("form", { length: 10 }),
     filedAt: date("filed_at", { mode: "string" }),

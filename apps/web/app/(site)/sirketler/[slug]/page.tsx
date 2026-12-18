@@ -6,6 +6,7 @@ import { COMPANY_PROFILES_CHECKED, getCompany } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
 import { CompanyBadge, CompanyInfobox } from "@/components/site/company-card";
 import { formatLongDate } from "@/components/site/format";
+import { StockChart } from "@/components/site/stock-chart";
 import { StoryCard } from "@/components/site/story-card";
 import { getDb } from "@/lib/db";
 import {
@@ -15,6 +16,7 @@ import {
   type CompanyFinancialRow,
 } from "@/lib/site/companies";
 import { siteUrl } from "@/lib/site/request";
+import { getStockChart } from "@/lib/site/stocks";
 import { listStoriesMentioning } from "@/lib/site/stories";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -48,7 +50,14 @@ const METRICS: { key: keyof CompanyFinancialRow; label: string }[] = [
   { key: "totalLiabilities", label: "Toplam yükümlülükler" },
   { key: "equity", label: "Özkaynaklar" },
   { key: "cash", label: "Nakit ve benzerleri" },
+  { key: "epsDiluted", label: "Hisse başı kâr (seyreltilmiş)" },
 ];
+
+function formatCell(key: keyof CompanyFinancialRow, value: number | null, currency: string) {
+  if (key !== "epsDiluted") return formatMoney(value, currency);
+  if (value === null) return "—";
+  return new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(value);
+}
 
 /** Gelirin yıllara göre tek renkli çubuk grafiği; rakamların tamamı alttaki tabloda. */
 function RevenueChart({ rows }: { rows: CompanyFinancialRow[] }) {
@@ -130,7 +139,7 @@ function Financials({ rows }: { rows: CompanyFinancialRow[] }) {
                         value !== null && value < 0 ? "text-red-700" : "text-gray-900"
                       }`}
                     >
-                      {formatMoney(value, row.currency)}
+                      {formatCell(metric.key, value, row.currency)}
                     </td>
                   );
                 })}
@@ -165,10 +174,13 @@ export default async function CompanyPage({ params }: Params) {
   if (!company) notFound();
 
   const db = getDb();
-  const [financials, news] = await Promise.all([
+  const hasStock = company.status === "public" && !!company.ticker;
+  const [financials, news, stock] = await Promise.all([
     company.secCik ? getCompanyFinancials(db, company.slug) : Promise.resolve([]),
     listStoriesMentioning(db, company.aliases, 6),
+    hasStock ? getStockChart(company.ticker!) : Promise.resolve(null),
   ]);
+  const latestWithEps = financials.find((row) => row.epsDiluted !== null);
 
   return (
     <div className="page-wide grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -184,6 +196,30 @@ export default async function CompanyPage({ params }: Params) {
         <div className="lg:hidden">
           <CompanyInfobox company={company} />
         </div>
+
+        {hasStock && (
+          <section className="space-y-3">
+            <SectionTitle>Hisse fiyatı</SectionTitle>
+            {stock ? (
+              <StockChart
+                slug={company.slug}
+                initial={stock}
+                eps={latestWithEps?.epsDiluted ?? null}
+                epsCurrency={latestWithEps?.currency ?? null}
+                epsLabel={latestWithEps ? fiscalYearLabel(latestWithEps) : null}
+              />
+            ) : (
+              <p className="text-gray-600">
+                Fiyat verisi şu an alınamadı; birazdan yeniden deneyin.
+              </p>
+            )}
+            <p className="text-xs text-gray-500">
+              Fiyatlar Yahoo Finance verisidir ve borsaya göre 15 dakikaya kadar gecikmeli olabilir.
+              F/K oranı, güncel fiyatın son mali yılın hisse başı kârına bölünmesiyle hesaplanır.
+              Yatırım tavsiyesi değildir.
+            </p>
+          </section>
+        )}
 
         <section className="space-y-3">
           <SectionTitle>Hakkında</SectionTitle>

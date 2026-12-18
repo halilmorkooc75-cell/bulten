@@ -1,0 +1,1 @@
+ALTER TABLE "company_financials" ADD COLUMN "eps_diluted" double precision;
