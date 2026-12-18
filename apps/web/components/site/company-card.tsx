@@ -1,8 +1,56 @@
 import Link from "next/link";
 import { COMPANY_STATUS_LABELS, type Company } from "@bulten/config/companies";
 
-/** Logo yerine şirket renginde baş harf rozeti (dış görsel yüklenmez). */
+/**
+ * Logosu public/sirket-logolari/ altında olan şirketler. Logolar açık lisanslı
+ * kaynaklardan (Simple Icons, CC0; Wikimedia Commons, kamu malı) alınıp
+ * siteye gömüldü; ziyaretçinin tarayıcısı dış bir siteye istek atmaz.
+ */
+export const COMPANY_LOGOS = new Set([
+  "alphabet",
+  "amazon",
+  "amd",
+  "anthropic",
+  "apple",
+  "asml",
+  "baidu",
+  "broadcom",
+  "databricks",
+  "deepseek",
+  "hugging-face",
+  "ibm",
+  "intel",
+  "meta",
+  "microsoft",
+  "mistral-ai",
+  "nvidia",
+  "openai",
+  "oracle",
+  "palantir",
+  "perplexity",
+  "salesforce",
+  "tesla",
+]);
+
+/** Şirket logosu; logosu olmayan şirkette şirket renginde baş harf rozeti. */
 export function CompanyBadge({ company, size = "md" }: { company: Company; size?: "md" | "lg" }) {
+  const box = size === "lg" ? "h-14 w-14" : "h-10 w-10";
+  if (COMPANY_LOGOS.has(company.slug)) {
+    return (
+      // Koyu temada da logolar okunsun diye zemin her zaman beyaz.
+      <span
+        className={`inline-flex shrink-0 items-center justify-center rounded-lg bg-[#fff] ring-1 ring-gray-200 ${box} ${
+          size === "lg" ? "p-2" : "p-1.5"
+        }`}
+      >
+        <img
+          src={`/sirket-logolari/${company.slug}.svg`}
+          alt={`${company.name} logosu`}
+          className="max-h-full max-w-full object-contain"
+        />
+      </span>
+    );
+  }
   const initials = company.name
     .replace(/\(.*\)/, "")
     .split(/\s+/)
@@ -13,8 +61,8 @@ export function CompanyBadge({ company, size = "md" }: { company: Company; size?
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-lg font-bold text-white ${
-        size === "lg" ? "h-14 w-14 text-xl" : "h-10 w-10 text-base"
+      className={`inline-flex shrink-0 items-center justify-center rounded-lg font-bold text-white ${box} ${
+        size === "lg" ? "text-xl" : "text-base"
       }`}
       style={{ backgroundColor: company.color }}
     >

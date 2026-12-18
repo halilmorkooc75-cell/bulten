@@ -59,3 +59,21 @@ describe.skipIf(!databaseUrl)("şirket sorguları", () => {
     expect(await getCompanyFinancials(conn.db, "yok-boyle-sirket")).toEqual([]);
   });
 });
+
+describe("şirket logoları", () => {
+  it("listedeki her logo dosyası var ve güvenli bir SVG", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const { COMPANIES } = await import("@bulten/config/companies");
+    const { COMPANY_LOGOS } = await import("@/components/site/company-card");
+    const dir = new URL("../public/sirket-logolari/", import.meta.url);
+    const files = readdirSync(dir).map((f) => f.replace(/\.svg$/, ""));
+    expect([...COMPANY_LOGOS].sort()).toEqual(files.sort());
+    const slugs = new Set(COMPANIES.map((c) => c.slug));
+    for (const slug of COMPANY_LOGOS) {
+      expect(slugs.has(slug)).toBe(true);
+      const svg = readFileSync(new URL(`${slug}.svg`, dir), "utf8");
+      expect(svg).toContain("<svg");
+      expect(svg).not.toMatch(/<script|href="https?:/i);
+    }
+  });
+});
