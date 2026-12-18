@@ -97,8 +97,6 @@ export function NetworkIntro() {
             height="74"
             className="hidden dark:block"
           />
-          <span className="copy-tr">Yapay zekâ haberleri</span>
-          <span className="copy-en">AI news</span>
         </div>
       </div>
     </div>
