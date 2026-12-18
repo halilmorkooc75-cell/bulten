@@ -752,7 +752,10 @@ export const COMPANIES: Company[] = [
     slug: "anthropic",
     name: "Anthropic",
     aliases: ["Anthropic", "Claude", "Dario Amodei"],
-    status: "private",
+    status: "public",
+    ticker: "ANT",
+    exchange: "NASDAQ",
+    secCik: 2130357,
     founded: 2021,
     headquarters: "San Francisco, Kaliforniya, ABD",
     website: "https://www.anthropic.com",
@@ -769,10 +772,11 @@ export const COMPANIES: Company[] = [
     ],
     sector: "Yapay zekâ araştırma ve ürünleri",
     summary:
-      "Claude modellerinin geliştiricisi; yapay zekâ güvenliğini merkeze alan bir kamu yararı şirketi (PBC), halka açık değil.",
+      "Claude modellerinin geliştiricisi; yapay zekâ güvenliğini merkeze alan bir kamu yararı şirketi (PBC). Kasım 2026'dan beri NASDAQ'ta ANT koduyla işlem görüyor.",
     bio: [
       "Anthropic 2021'de, çoğu daha önce OpenAI'da çalışan bir grup araştırmacı tarafından kuruldu. Kendini yapay zekâ güvenliği ve araştırma şirketi olarak tanımlıyor.",
       "Şirketin Claude modelleri özellikle yazılım geliştirme ve kurumsal kullanımda yaygın. Amazon ve Google en büyük stratejik yatırımcıları arasında.",
+      "Anthropic Kasım 2026'da NASDAQ'ta halka açıldı. 81 milyar doları aşan halka arz, o güne kadarki en büyük halka arz oldu.",
     ],
     aiProducts: ["Claude modelleri", "Claude uygulaması", "Claude Code", "Anthropic API"],
     goals: [
@@ -791,7 +795,8 @@ export const COMPANIES: Company[] = [
       { name: "Microsoft ve NVIDIA", note: "2025 sonunda stratejik ortaklık" },
       { name: "GIC, ICONIQ, Fidelity, Lightspeed", note: "finansal yatırımcılar" },
     ],
-    funding: "Mayıs 2026 Seri H: 65 milyar $, 965 milyar $ değerleme (halka açık değil).",
+    funding:
+      "Kasım 2026'da NASDAQ'ta halka arz (ANT): 81 milyar $'ın üzerinde. Öncesinde Mayıs 2026 Seri H: 65 milyar $, 965 milyar $ değerleme.",
     color: "#d97757",
   },
   {
@@ -825,7 +830,8 @@ export const COMPANIES: Company[] = [
       { name: "SpaceX", note: "ana şirket" },
       { name: "Elon Musk", note: "SpaceX'in kontrol hissedarı" },
     ],
-    funding: "SpaceX bünyesinde; SpaceX hisseleri Haziran 2026'dan beri NASDAQ'ta işlem görüyor.",
+    funding:
+      "SpaceX bünyesinde; SpaceX hisseleri Haziran 2026'dan beri NASDAQ'ta SPCX koduyla işlem görüyor.",
     color: "#111111",
   },
   {

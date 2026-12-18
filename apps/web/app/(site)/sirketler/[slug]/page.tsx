@@ -286,7 +286,8 @@ export default async function CompanyPage({ params }: Params) {
             <Financials rows={financials} />
           ) : company.status === "public" ? (
             <p className="text-gray-600">
-              Bilanço verileri hazırlanıyor; birkaç saat içinde burada olacak.
+              Henüz yıllık bilanço yok. Şirketin ABD SEC&apos;e vereceği ilk yıllık rapor (10-K)
+              yayımlandığında rakamlar burada kendiliğinden görünecek.
             </p>
           ) : (
             <p className="text-gray-600">
