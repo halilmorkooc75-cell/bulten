@@ -34,10 +34,9 @@ const fields = {
   /** Bülten giriş yazısı için Gemini modeli. */
   GEMINI_INTRO_MODEL: z.string().min(1).default("gemini-3.8-flash"),
   /**
-   * Şirket sayfasındaki "Yapay zekâya sor" kutusu için Google Arama destekli
-   * Gemini modelleri, virgülle ayrılmış (ilki yoğunsa sıradaki denenir).
-   * Google Arama desteği yoksa aynı modeller aramasız denenir (yanıtta uyarı gösterilir).
-   * 2.5 modelleri yeni hesaplara kapatıldı (2026-12).
+   * Şirket sayfasındaki "Yapay zekâya sor" kutusu için Gemini modelleri, virgülle
+   * ayrılmış (ilki yoğunsa sıradaki denenir). Güncel bilgi GDELT haber aramasından gelir:
+   * Gemini'nin Google Arama aracı ücretsiz katmanda kapalı, 2.5 modelleri yeni hesaplara kapalı.
    */
   GEMINI_SEARCH_MODELS: z.string().min(1).default("gemini-3.5-flash-lite,gemini-3.8-flash"),
   /**

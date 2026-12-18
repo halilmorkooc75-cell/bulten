@@ -213,13 +213,14 @@ export default function KvkkPage() {
       </p>
       <p>
         <strong>Yapay zekâya sor:</strong> Şirket sayfalarındaki &quot;Yapay zekâya sor&quot;
-        kutusuna yazdığınız soru, yanıtın internette aranarak üretilmesi için Google&apos;a (Gemini
-        API, ücretsiz katman) gönderilir; soruyla birlikte adınız, e-posta adresiniz veya IP
-        adresiniz gönderilmez. Google ücretsiz katmanda gönderilen metni kendi ürünlerini
-        geliştirmek için kullanabileceğinden bu kutuya kişisel bilgi yazmayınız. Aynı soru yeniden
-        sorulduğunda Google&apos;a tekrar gitmemek için soru ve yanıt en çok 6 saat Upstash&apos;te
-        saklanır. Kötüye kullanımı önlemek için IP adresinizin geri döndürülemez özeti (açık hâli
-        değil) ve soru sayınız en çok 24 saat tutulup kendiliğinden silinir.
+        kutusuna yazdığınız soru, yanıtın üretilmesi için Google&apos;a (Gemini API, ücretsiz
+        katman) gönderilir; sorudan çıkarılan birkaç arama kelimesi de haber bulmak için herkese
+        açık GDELT haber arşivinde ve Vikipedi&apos;de aranır; soruyla birlikte adınız, e-posta
+        adresiniz veya IP adresiniz gönderilmez. Google ücretsiz katmanda gönderilen metni kendi
+        ürünlerini geliştirmek için kullanabileceğinden bu kutuya kişisel bilgi yazmayınız. Aynı
+        soru yeniden sorulduğunda Google&apos;a tekrar gitmemek için soru ve yanıt en çok 6 saat
+        Upstash&apos;te saklanır. Kötüye kullanımı önlemek için IP adresinizin geri döndürülemez
+        özeti (açık hâli değil) ve soru sayınız en çok 24 saat tutulup kendiliğinden silinir.
       </p>
 
       <h2 id="yurt-disi">5. Yurt dışına aktarım</h2>

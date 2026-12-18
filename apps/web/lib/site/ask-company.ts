@@ -8,18 +8,26 @@ import {
   ASK_PER_DAY,
   ASK_PER_HOUR,
   buildAskPrompt,
+  buildKeywordPrompt,
+  buildNewsQuery,
+  extractText,
   normalizeQuestion,
-  parseGroundedAnswer,
+  parseNewsResults,
+  parseWikipediaResults,
   QUESTION_MAX,
   QUESTION_MIN,
   type AskAnswer,
+  type AskSource,
 } from "./ask-company-core";
 
 export * from "./ask-company-core";
 
 /**
- * Şirket sayfasındaki "Yapay zekâya sor" kutusu. Soru, Google Arama destekli
- * Gemini'ye (ücretsiz katman) gönderilir; yanıt kaynak bağlantılarıyla döner.
+ * Şirket sayfasındaki "Yapay zekâya sor" kutusu. Soru önce İngilizce arama
+ * kelimelerine çevrilir, GDELT'in ücretsiz haber arşivinde (son 12 ay) aranır,
+ * bulunan başlıklar Gemini'ye (ücretsiz katman) verilir ve yanıt bu haberlere
+ * [1], [2] diye atıfla döner. Gemini'nin Google Arama aracı ücretsiz katmanda
+ * kapalı (429), bu yüzden kullanılmıyor.
  * Kotayı korumak için aynı soru 6 saat önbellekten verilir ve ziyaretçi ile
  * site geneli için istek sınırı uygulanır. Sayaçlar Redis'te (Upstash) kısa
  * süreli tutulur; IP adresi açık saklanmaz, yalnız geri döndürülemez özeti.
@@ -56,13 +64,9 @@ async function overLimit(client: Redis, key: string, limit: number, ttlSeconds: 
   return value > limit;
 }
 
-async function callGemini(
-  apiKey: string,
-  model: string,
-  company: Company,
-  question: string,
-  search: boolean,
-) {
+const GDELT = "https://api.gdeltproject.org/api/v2/doc/doc";
+
+async function callGemini(apiKey: string, body: Record<string, unknown>) {
   const response = await fetch(ENDPOINT, {
     method: "POST",
     headers: {
@@ -70,17 +74,80 @@ async function callGemini(
       "x-goog-api-key": apiKey,
       "api-revision": API_REVISION,
     },
-    body: JSON.stringify({
-      model,
-      store: false,
-      ...buildAskPrompt(company, question, search),
-      ...(search ? { tools: [{ type: "google_search" }] } : {}),
-      generation_config: { max_output_tokens: 2000 },
-    }),
+    body: JSON.stringify({ store: false, ...body }),
     signal: AbortSignal.timeout(25_000),
   });
-  const data: unknown = await response.json().catch(() => ({}));
-  return { status: response.status, data: Array.isArray(data) ? data[0] : data };
+  const raw: unknown = await response.json().catch(() => ({}));
+  const data = Array.isArray(raw) ? raw[0] : raw;
+  if (response.status !== 200) {
+    const message = (data as { error?: { message?: string } })?.error?.message;
+    throw new Error(`${String(body.model)} hata ${response.status}: ${message ?? "bilinmiyor"}`);
+  }
+  const out = extractText(data);
+  if (!out) throw new Error(`${String(body.model)} boş ya da tamamlanmamış yanıt`);
+  return { text: out.text, model: out.model ?? String(body.model) };
+}
+
+const USER_AGENT = "BultenBot/1.0 (https://bulten-ecru.vercel.app)";
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** GDELT haber arşivinde arar (5 sn'de bir istek sınırı: bir kez bekleyip yeniden dener). */
+async function searchNews(query: string): Promise<AskSource[]> {
+  const url = new URL(GDELT);
+  url.search = new URLSearchParams({
+    query,
+    mode: "artlist",
+    format: "json",
+    maxrecords: "20",
+    sort: "hybridrel",
+    timespan: "12m",
+  }).toString();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { "user-agent": USER_AGENT },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (response.status === 429 && attempt === 0) {
+        await sleep(5_500);
+        continue;
+      }
+      // GDELT hata durumunda düz metin döndürür; JSON.parse atar.
+      return parseNewsResults(JSON.parse(await response.text()), 6);
+    } catch (error) {
+      console.warn(`[sor] haber araması başarısız (${query}): ${(error as Error).message}`);
+      return [];
+    }
+  }
+  console.warn(`[sor] haber araması istek sınırına takıldı (${query})`);
+  return [];
+}
+
+/** İngilizce Vikipedi'de arar (ücretsiz, anahtarsız); hata olursa boş liste. */
+async function searchWikipedia(query: string): Promise<AskSource[]> {
+  const url = new URL("https://en.wikipedia.org/w/api.php");
+  url.search = new URLSearchParams({
+    action: "query",
+    list: "search",
+    srsearch: query.replace(/"/g, ""),
+    srlimit: "3",
+    format: "json",
+  }).toString();
+  try {
+    const response = await fetch(url, {
+      headers: { "user-agent": USER_AGENT },
+      signal: AbortSignal.timeout(8_000),
+    });
+    return parseWikipediaResults(await response.json(), 2);
+  } catch (error) {
+    console.warn(`[sor] Vikipedi araması başarısız (${query}): ${(error as Error).message}`);
+    return [];
+  }
+}
+
+async function searchWeb(query: string): Promise<AskSource[]> {
+  const [news, wiki] = await Promise.all([searchNews(query), searchWikipedia(query)]);
+  return [...news, ...wiki];
 }
 
 export async function askAboutCompany(
@@ -110,7 +177,7 @@ export async function askAboutCompany(
   }
 
   const client = redis();
-  const cacheKey = `bulten:sor:v1:${company.slug}:${sha(question.toLocaleLowerCase("tr-TR"))}`;
+  const cacheKey = `bulten:sor:v2:${company.slug}:${sha(question.toLocaleLowerCase("tr-TR"))}`;
   const cached = await client.get(cacheKey).catch(() => null);
   if (cached) return { ok: true, answer: JSON.parse(cached) as AskAnswer, cached: true };
 
@@ -138,31 +205,37 @@ export async function askAboutCompany(
   const models = GEMINI_SEARCH_MODELS.split(",")
     .map((m) => m.trim())
     .filter(Boolean);
-  // Önce Google Arama ile; hiçbir model aramayla yanıt veremezse aramasız (uyarıyla).
-  const attempts = [
-    ...models.map((model) => ({ model, search: true })),
-    ...models.map((model) => ({ model, search: false })),
-  ];
-  for (const { model, search } of attempts) {
-    const label = `${model}${search ? " + Google Arama" : " (aramasız)"}`;
-    let result: { status: number; data: unknown };
+  let news: AskSource[];
+  try {
+    const keywords = await callGemini(GEMINI_API_KEY, {
+      model: models[0],
+      ...buildKeywordPrompt(company, question),
+    });
+    news = await searchWeb(buildNewsQuery(company, keywords.text));
+  } catch (error) {
+    console.warn(`[sor] anahtar kelime çıkarılamadı: ${(error as Error).message}`);
+    news = await searchWeb(buildNewsQuery(company, null));
+  }
+
+  for (const model of models) {
     try {
-      result = await callGemini(GEMINI_API_KEY, model, company, question, search);
-    } catch (error) {
-      console.warn(`[sor] ${label} yanıt vermedi: ${(error as Error).message}`);
-      continue;
-    }
-    if (result.status === 200) {
-      const answer = parseGroundedAnswer(result.data, now, search);
-      if (!answer) {
-        console.warn(`[sor] ${label} boş ya da tamamlanmamış yanıt döndürdü`);
-        continue;
-      }
+      const result = await callGemini(GEMINI_API_KEY, {
+        model,
+        ...buildAskPrompt(company, question, news),
+        generation_config: { max_output_tokens: 2000 },
+      });
+      const answer: AskAnswer = {
+        text: result.text,
+        sources: news,
+        model: result.model,
+        answeredAt: now.toISOString(),
+        grounded: news.length > 0,
+      };
       await client.set(cacheKey, JSON.stringify(answer), "EX", CACHE_SECONDS).catch(() => {});
       return { ok: true, answer, cached: false };
+    } catch (error) {
+      console.warn(`[sor] ${(error as Error).message}`);
     }
-    const message = (result.data as { error?: { message?: string } })?.error?.message;
-    console.warn(`[sor] ${label} hata ${result.status}: ${message ?? "bilinmiyor"}`);
   }
   return {
     ok: false,

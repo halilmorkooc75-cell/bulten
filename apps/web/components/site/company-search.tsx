@@ -55,8 +55,8 @@ function AnswerText({ text }: { text: string }) {
 
 /**
  * Şirket sayfasındaki arama kutusu. "Haberlerde ara" sitedeki haberleri
- * (sayfa yeniden yüklenerek) listeler; "Yapay zekâya sor" soruyu Google
- * Arama destekli yapay zekâya gönderir ve yanıtı kaynaklarıyla gösterir.
+ * (sayfa yeniden yüklenerek) listeler; "Yapay zekâya sor" soruyu internet
+ * haberleriyle (GDELT) yapay zekâya gönderir ve yanıtı kaynaklarıyla gösterir.
  */
 export function CompanySearch({
   slug,
@@ -140,8 +140,8 @@ export function CompanySearch({
         </div>
         <p className="text-xs text-gray-500">
           &quot;Haberlerde ara&quot; sitemizdeki haberleri listeler. Aradığınız sitede yoksa
-          &quot;Yapay zekâya sor&quot; soruyu Google Arama ile internette araştırıp kaynaklarıyla
-          yanıtlar. Sorunuza kişisel bilgi yazmayın.
+          &quot;Yapay zekâya sor&quot; soruyu internetteki son 12 ayın haberlerinde araştırıp
+          kaynaklarıyla yanıtlar. Sorunuza kişisel bilgi yazmayın.
         </p>
       </form>
 
@@ -168,14 +168,14 @@ export function CompanySearch({
           </h3>
           {state.answer.grounded === false && (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              İnternet araması şu an kullanılamadı; bu yanıt yapay zekânın kendi bilgisine dayanıyor
-              ve en son gelişmeleri içermeyebilir.
+              Bu soru için internette güncel haber bulunamadı; yanıt yapay zekânın kendi bilgisine
+              dayanıyor ve en son gelişmeleri içermeyebilir.
             </p>
           )}
           <AnswerText text={state.answer.text} />
           {state.answer.sources.length > 0 && (
             <div className="text-sm">
-              <h4 className="font-semibold text-gray-700">Kaynaklar</h4>
+              <h4 className="font-semibold text-gray-700">Kaynak haberler</h4>
               <ol className="mt-1 list-decimal space-y-0.5 pl-5">
                 {state.answer.sources.map((source) => (
                   <li key={source.url}>
@@ -187,18 +187,16 @@ export function CompanySearch({
                     >
                       {source.title}
                     </a>
+                    <span className="text-gray-500">
+                      {" "}
+                      · {source.domain}
+                      {source.date &&
+                        ` · ${new Date(`${source.date}T00:00:00Z`).toLocaleDateString("tr-TR", { timeZone: "UTC" })}`}
+                    </span>
                   </li>
                 ))}
               </ol>
             </div>
-          )}
-          {state.answer.searchSuggestions && (
-            <iframe
-              title="Google Arama önerileri"
-              sandbox="allow-popups allow-popups-to-escape-sandbox"
-              srcDoc={`<base target="_blank">${state.answer.searchSuggestions}`}
-              className="h-16 w-full rounded border-0 bg-white"
-            />
           )}
           <p className="text-xs text-teal-900">
             Bu yanıtı yapay zekâ (Google Gemini) otomatik üretti; editörlerimiz denetlemedi ve hata
