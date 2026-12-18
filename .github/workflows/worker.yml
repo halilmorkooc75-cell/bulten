@@ -1,13 +1,14 @@
-# Ücretsiz barındırmada worker: iki saatte bir çalışır, haberleri toplar,
+# Ücretsiz barındırmada worker: 10 dakikada bir çalışır, haberleri toplar,
 # özetler, panelden gelen işleri yapar, zamanı gelen bülteni gönderir.
 # Ayarlar: GitHub > Settings > Secrets and variables > Actions.
 name: Worker
 
 on:
   schedule:
-    # İki saatte bir, saat başını 7 geçe (GitHub saat başlarında yoğun olur).
-    # Saatlik çalışma özel repoda ayda ~2.000 ücretsiz dakikayı aşabiliyor.
-    - cron: "7 */2 * * *"
+    # 10 dakikada bir (GitHub yoğunlukta birkaç dakika geciktirebilir).
+    # DİKKAT: Bu sıklık yalnız herkese açık (public) repoda ücretsizdir; gizli
+    # repoda ayda 2.000 ücretsiz dakika birkaç günde biter.
+    - cron: "*/10 * * * *"
   # Actions sekmesinden "Run workflow" ile elle çalıştırmak için.
   workflow_dispatch:
 
