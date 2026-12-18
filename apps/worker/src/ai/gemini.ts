@@ -31,6 +31,9 @@ const CardSchema = z.object({
   title: z.string(),
   whatHappened: z.string(),
   whyItMatters: z.string(),
+  // Yapay zekâ görüşü isteğe bağlı: eksik ya da bozuksa kart yine yayımlanır.
+  aiBrief: z.string().nullish().catch(null),
+  aiOpinion: z.string().nullish().catch(null),
   categories: z.array(z.string()),
   importance: z.number(),
 });
@@ -41,6 +44,8 @@ const CARD_JSON_SCHEMA = {
     title: { type: "string" },
     whatHappened: { type: "string" },
     whyItMatters: { type: "string" },
+    aiBrief: { type: "string" },
+    aiOpinion: { type: "string" },
     categories: { type: "array", items: { type: "string", enum: [...CATEGORY_SLUGS] } },
     importance: { type: "integer", minimum: 1, maximum: 5 },
   },
@@ -174,6 +179,8 @@ function toOutput(card: z.infer<typeof CardSchema>): SummaryOutput {
     title: card.title.trim(),
     whatHappened: card.whatHappened.trim(),
     whyItMatters: card.whyItMatters.trim(),
+    aiBrief: card.aiBrief?.trim() || null,
+    aiOpinion: card.aiOpinion?.trim() || null,
     categories: categories.length ? [...new Set(categories)] : ["diger"],
     importance: Math.min(Math.max(Math.round(card.importance), 1), 5),
   };
@@ -231,7 +238,7 @@ export class GeminiSummarizer implements Summarizer, BatchSummarizer {
     const result = await this.call({
       system_instruction: `${SYSTEM_PROMPT}\n\n${BATCH_INSTRUCTIONS}`,
       input: stories.join("\n\n"),
-      generation_config: { max_output_tokens: Math.min(2500 * inputs.length, 60_000) },
+      generation_config: { max_output_tokens: Math.min(3000 * inputs.length, 60_000) },
       response_format: { type: "text", mime_type: "application/json", schema: BATCH_JSON_SCHEMA },
     });
 

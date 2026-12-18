@@ -7,7 +7,7 @@ import { brand } from "@bulten/email-templates";
 import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { ReportStory } from "@/components/site/report-story";
-import { CategoryPills, SourceLine } from "@/components/site/story-card";
+import { AiInsight, CategoryPills, SourceLine } from "@/components/site/story-card";
 import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
@@ -89,6 +89,7 @@ export default async function StoryPage({ params }: Params) {
         </h2>
         <p className="text-lg text-gray-900">{summary.whyItMatters}</p>
       </section>
+      <AiInsight summary={summary} open />
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
           {story.rawItems.length > 1 ? "Kaynaklar" : "Kaynak"}
