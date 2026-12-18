@@ -3,7 +3,9 @@ import {
   boolean,
   doublePrecision,
   date,
+  index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -77,4 +79,48 @@ export const companyQuarterlyFinancials = pgTable(
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.companySlug, t.periodEnd] })],
+);
+
+/** Bir mali tablonun satırı; tutarlar rapordaki yazımıyla ("$ 29,089", "(1,234)"). */
+export interface StatementRow {
+  label: string;
+  values: string[];
+  /** header: bölüm başlığı ("Current assets:"), total: toplam satırı. */
+  kind: "header" | "row" | "total";
+}
+
+/** SEC raporundaki bir mali tablo (bilanço, gelir tablosu, nakit akışı...). */
+export interface FinancialStatement {
+  /** Raporda geçen ad: "Condensed Consolidated Balance Sheets". */
+  title: string;
+  /** Birim notu: "$ in Millions". */
+  unit: string;
+  /** Sütun başlıkları: "3 Months Ended · Oct. 25, 2026". */
+  columns: string[];
+  rows: StatementRow[];
+}
+
+/**
+ * Şirketlerin SEC'e verdiği çeyreklik (10-Q) ve yıllık (10-K) raporları, son
+ * 5 yıl. Her rapordaki mali tabloların tamamı (özet değil) saklanır; sitede
+ * rapor başına PDF olarak sunulur. Raporlar değişmez: bir kez çekilir.
+ */
+export const companyReports = pgTable(
+  "company_reports",
+  {
+    /** SEC kayıt numarası: 0001045810-26-000101. */
+    accession: varchar("accession", { length: 25 }).primaryKey(),
+    companySlug: varchar("company_slug", { length: 64 }).notNull(),
+    /** 10-Q, 10-K, 10-Q/A... */
+    form: varchar("form", { length: 10 }).notNull(),
+    periodEnd: date("period_end", { mode: "string" }).notNull(),
+    filedAt: date("filed_at", { mode: "string" }).notNull(),
+    fiscalYear: integer("fiscal_year").notNull(),
+    fiscalQuarter: integer("fiscal_quarter").notNull(),
+    /** Raporun kendisi (SEC'teki ana belge). */
+    documentUrl: text("document_url").notNull(),
+    statements: jsonb("statements").$type<FinancialStatement[]>().notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("company_reports_company_period_idx").on(t.companySlug, t.periodEnd)],
 );

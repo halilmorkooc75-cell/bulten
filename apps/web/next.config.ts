@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["postgres"],
   // Bilanço PDF'lerinde Türkçe karakterler için gömülen yazı tipleri.
   outputFileTracingIncludes: {
-    "/sirketler/[slug]/bilanco.pdf": ["./assets/fonts/*.ttf"],
+    "/sirketler/[slug]/rapor/[accession]": ["./assets/fonts/*.ttf"],
   },
 };
 

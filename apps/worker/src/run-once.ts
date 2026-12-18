@@ -10,6 +10,7 @@ import {
 import { createDatabase, schema } from "@bulten/database";
 import { createAiProvider } from "./ai/provider";
 import { emailTransport } from "@bulten/config/email";
+import { refreshCompanyReports } from "./companies/reports";
 import { refreshCompanyFinancials } from "./companies/sec";
 import { createMailer, type Mailer } from "./email/mailer";
 import { env } from "./env";
@@ -224,6 +225,15 @@ async function companyFinancials() {
   );
 }
 
+/** Son 5 yılın çeyreklik/yıllık SEC raporlarındaki tam mali tablolar; her tur birkaç rapor. */
+async function companyReports() {
+  const report = await refreshCompanyReports(db);
+  console.log(
+    `[reports] ${report.fetched} yeni rapor (${report.companies} şirket)` +
+      (report.failed.length ? `, başarısız: ${report.failed.join(", ")}` : ""),
+  );
+}
+
 try {
   await db.execute(sql`select 1`);
   await step("panel işleri", panelJobs);
@@ -232,6 +242,7 @@ try {
   await step("özetleme", summarize);
   await step("anlık e-postalar", sendInstant);
   await step("şirket bilançoları", companyFinancials);
+  await step("şirket raporları", companyReports);
 } finally {
   await closeDb();
   console.log(`[run-once] bitti (${Math.round((Date.now() - started) / 1000)} sn)`);

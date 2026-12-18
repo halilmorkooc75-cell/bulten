@@ -17,7 +17,7 @@ export const FINANCIAL_YEARS = 5;
 /** Bilançolar yılda bir değişir; haftada bir yenilemek yeter. */
 export const REFRESH_AFTER_MS = 7 * 86_400_000;
 
-const USER_AGENT = process.env.SEC_USER_AGENT || "BultenBot/0.1 (yapay zeka haber sitesi)";
+export const USER_AGENT = process.env.SEC_USER_AGENT || "BultenBot/0.1 (yapay zeka haber sitesi)";
 const ANNUAL_FORMS = new Set(["10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"]);
 /** Çeyrek rakamları 10-Q'larda; 3. çeyreğe kadar olan dönemler 10-K'de karşılaştırma olarak da geçer. */
 const QUARTERLY_FORMS = new Set(["10-Q", "10-Q/A", "10-K", "10-K/A"]);
