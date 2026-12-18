@@ -236,6 +236,13 @@ export default function KvkkPage() {
         sunulması için gerekli olduğundan açık rızanıza bağlı değildir; tarayıcınızın ayarlarından
         çerezleri silebilirsiniz, ancak bu durumda oturumunuz kapanır.
       </p>
+      <p>
+        Sitenin ne kadar okunduğunu görmek için her sayfa açıldığında yalnızca o sayfanın adresi
+        (ör. açılan haberin bağlantısı) sunucumuza bildirilir ve o günün toplam görüntülenme sayısı
+        bir artırılır. Bu sayım için çerez kullanılmaz; IP adresiniz, tarayıcı bilginiz veya
+        hesabınız bu sayılarla ilişkilendirilmez ve saklanmaz. Tutulan sayılar sizi tanımlamaya
+        elverişli olmadığından kişisel veri değildir.
+      </p>
 
       <h2 id="saklama">7. Saklama süreleri</h2>
       <ul className="list-disc space-y-1 pl-5">

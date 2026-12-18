@@ -18,6 +18,7 @@ const nav = [
   { href: "/admin/hikaye/yeni", label: "Haber ekle" },
   { href: "/admin/aboneler", label: "Aboneler" },
   { href: "/admin/sikayetler", label: "Şikayetler" },
+  { href: "/admin/istatistikler", label: "Görüntülenme" },
 ];
 
 /** Bekleyen şikayet sayısı; tablo henüz oluşmadıysa (şema güncellemesi gelmeden) 0. */
