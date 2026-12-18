@@ -44,7 +44,7 @@ export default async function PreferencesPage({
           {maskEmail(subscriber.email)} adresinin aboneliği sona ermiş. Yeniden abone olmak için ana
           sayfadaki formu kullanabilirsiniz.
         </p>
-        <Link href="/#abone" className="inline-block text-blue-700 hover:underline">
+        <Link href="/giris" className="inline-block text-blue-700 hover:underline">
           Yeniden abone ol →
         </Link>
       </div>

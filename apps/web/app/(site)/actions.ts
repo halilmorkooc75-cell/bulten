@@ -3,25 +3,55 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { sendSubscriptionConfirmation, subscriptionsOpen } from "@/lib/mail";
+import { getCurrentMember, endMemberSession, startMemberSession } from "@/lib/auth/member-session";
+import { sendMemberVerification, sendPasswordReset, subscriptionsOpen } from "@/lib/mail";
+import {
+  activateMembership,
+  cancelMembership,
+  completeSignup,
+  loginWithPassword,
+  requestPasswordReset,
+  requestSignup,
+  resetPassword,
+} from "@/lib/members";
+import { passwordProblem } from "@/lib/password-rules";
 import { clientIp, siteUrl } from "@/lib/site/request";
 import { parseKeywords } from "@bulten/config/topics";
 import { listPublicCategories } from "@/lib/site/stories";
 import {
   confirmSubscription,
   normalizeEmail,
-  subscribe,
   unsubscribe,
   updatePreferences,
   type Preferences,
 } from "@/lib/subscribers";
 
-export interface SubscribeState {
+export interface FormState {
   sent?: boolean;
   error?: string;
+  /** Hata sonrası form sıfırlanınca e-posta alanı yeniden dolsun. */
+  email?: string;
 }
 
 const emailSchema = z.email();
+
+function readEmail(formData: FormData): string | null {
+  const parsed = emailSchema.safeParse(normalizeEmail(String(formData.get("email") ?? "")));
+  return parsed.success ? parsed.data : null;
+}
+
+/** İki şifre alanını denetler; sorun varsa kullanıcıya gösterilecek mesaj. */
+function readNewPassword(formData: FormData): { password: string } | { error: string } {
+  const password = String(formData.get("password") ?? "");
+  const problem = passwordProblem(password);
+  if (problem) return { error: problem };
+  if (password !== String(formData.get("password2") ?? "")) {
+    return { error: "Şifreler birbirini tutmuyor." };
+  }
+  return { password };
+}
+
+const MAIL_ERROR = "E-posta şu an gönderilemedi. Birkaç dakika sonra tekrar deneyin.";
 
 /** Formdaki haftalık/anlık seçimi ve konu filtresi. Bilinmeyen kategoriler atılır. */
 async function readPreferences(formData: FormData): Promise<Preferences> {
@@ -39,37 +69,125 @@ async function readPreferences(formData: FormData): Promise<Preferences> {
   };
 }
 
-export async function subscribeAction(
-  _prev: SubscribeState,
-  formData: FormData,
-): Promise<SubscribeState> {
+/** E-posta ve şifreyle giriş. */
+export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = readEmail(formData);
+  const password = String(formData.get("password") ?? "");
+  const typed = String(formData.get("email") ?? "");
+  if (!email || !password) return { error: "E-posta adresinizi ve şifrenizi girin.", email: typed };
+
+  const result = await loginWithPassword(getDb(), email, password);
+  if (!result.ok) {
+    return {
+      error:
+        result.reason === "locked"
+          ? "Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin ya da şifrenizi yenileyin."
+          : "E-posta ya da şifre hatalı.",
+      email,
+    };
+  }
+  await startMemberSession(result.session.sessionToken, result.session.expiresAt);
+  redirect("/hesabim");
+}
+
+/** Kayıt: adrese doğrulama bağlantısı gider; tıklanınca hesap açılır. */
+export async function signupAction(_prev: FormState, formData: FormData): Promise<FormState> {
   // Botlar için gizli alan: insanlar görmez, doldurulmuşsa sessizce başarılı say.
   if (String(formData.get("website") ?? "")) return { sent: true };
-
   if (!subscriptionsOpen()) {
-    return { error: "E-posta bülteni henüz başlamadı. Lütfen daha sonra tekrar deneyin." };
+    return { error: "Kayıt henüz açılmadı. Lütfen daha sonra tekrar deneyin." };
   }
+  const email = readEmail(formData);
+  if (!email) return { error: "Geçerli bir e-posta adresi girin." };
+  const password = readNewPassword(formData);
+  if ("error" in password) return { ...password, email };
 
-  const email = emailSchema.safeParse(normalizeEmail(String(formData.get("email") ?? "")));
-  if (!email.success) return { error: "Geçerli bir e-posta adresi girin." };
-  if (formData.get("consent") !== "on") {
-    return { error: "Devam etmek için aydınlatma metnini okuduğunuzu onaylayın." };
+  const result = await requestSignup(getDb(), email, password.password);
+  if (result.action === "exists") {
+    return {
+      error: "Bu adresle zaten bir hesap var. Giriş yapın ya da şifrenizi yenileyin.",
+      email,
+    };
   }
-
-  const result = await subscribe(getDb(), {
-    email: email.data,
-    ip: await clientIp(),
-    source: String(formData.get("source") ?? "web").slice(0, 40),
-    preferences: await readPreferences(formData),
-  });
-  if (result.action === "send_confirmation") {
-    await sendSubscriptionConfirmation(
-      email.data,
-      siteUrl("/abonelik/onay", { token: result.confirmToken }),
-    );
+  if (result.action === "send_verification") {
+    try {
+      await sendMemberVerification(email, siteUrl("/kayit/dogrula", { token: result.token }));
+    } catch (error) {
+      console.error("[uye-kayit] e-posta gönderilemedi", error);
+      return { error: MAIL_ERROR };
+    }
   }
-  // Adres zaten kayıtlı olsa da aynı cevap: kimin abone olduğu dışarıdan anlaşılmasın.
   return { sent: true };
+}
+
+/**
+ * Doğrulama bağlantısındaki token, sayfadaki düğmeye basılınca (POST) kullanılır;
+ * e-posta güvenlik tarayıcılarının bağlantıyı önceden açması token'ı harcamaz.
+ */
+export async function verifySignupAction(formData: FormData): Promise<void> {
+  const token = String(formData.get("token") ?? "");
+  const session = token ? await completeSignup(getDb(), token) : null;
+  if (!session) redirect("/kayit?hata=gecersiz");
+  await startMemberSession(session.sessionToken, session.expiresAt);
+  redirect("/hesabim?durum=hosgeldin");
+}
+
+/** Şifremi unuttum: kayıtlıysa yenileme bağlantısı gider; cevap her durumda aynı. */
+export async function forgotPasswordAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  if (String(formData.get("website") ?? "")) return { sent: true };
+  const email = readEmail(formData);
+  if (!email) return { error: "Geçerli bir e-posta adresi girin." };
+  const token = await requestPasswordReset(getDb(), email);
+  if (token) {
+    try {
+      await sendPasswordReset(email, siteUrl("/sifre-yenile", { token }));
+    } catch (error) {
+      console.error("[uye-sifre] e-posta gönderilemedi", error);
+      return { error: MAIL_ERROR };
+    }
+  }
+  return { sent: true };
+}
+
+export async function resetPasswordAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const password = readNewPassword(formData);
+  if ("error" in password) return password;
+  const token = String(formData.get("token") ?? "");
+  const session = token ? await resetPassword(getDb(), token, password.password) : null;
+  if (!session) {
+    return { error: "Bağlantının süresi dolmuş ya da kullanılmış. Yeni bir bağlantı isteyin." };
+  }
+  await startMemberSession(session.sessionToken, session.expiresAt);
+  redirect("/hesabim?durum=sifre-yenilendi");
+}
+
+export async function memberLogout(): Promise<void> {
+  await endMemberSession();
+  redirect("/");
+}
+
+/** Giriş yapmış kişi abone olur ya da tercihlerini kaydeder. */
+export async function saveMembershipAction(formData: FormData): Promise<void> {
+  const member = await getCurrentMember();
+  if (!member) redirect("/giris");
+  if (member.status !== "active" && formData.get("consent") !== "on") {
+    redirect("/hesabim?durum=onay-gerekli");
+  }
+  await activateMembership(getDb(), member.id, await readPreferences(formData), await clientIp());
+  redirect(`/hesabim?durum=${member.status === "active" ? "kaydedildi" : "abone-oldu"}`);
+}
+
+export async function cancelMembershipAction(): Promise<void> {
+  const member = await getCurrentMember();
+  if (!member) redirect("/giris");
+  await cancelMembership(getDb(), member.id);
+  redirect("/hesabim?durum=ayrildi");
 }
 
 /**
