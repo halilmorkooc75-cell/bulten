@@ -16,6 +16,7 @@ const SummarySchema = z.object({
   whyItMatters: z.string(),
   aiBrief: z.string(),
   aiOpinion: z.string(),
+  marketMoving: z.boolean(),
   categories: z.array(z.enum(CATEGORY_SLUGS)),
   importance: z.number().int(),
 });
@@ -55,6 +56,7 @@ export class ClaudeSummarizer implements Summarizer {
         whyItMatters: parsed.whyItMatters.trim(),
         aiBrief: parsed.aiBrief.trim() || null,
         aiOpinion: parsed.aiOpinion.trim() || null,
+        marketMoving: parsed.marketMoving,
         categories: parsed.categories.length ? [...new Set(parsed.categories)] : ["diger"],
         importance: Math.min(Math.max(parsed.importance, 1), 5),
       },

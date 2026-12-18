@@ -55,6 +55,23 @@ export function SourceLine({ story, size = "sm" }: { story: SourceStory; size?: 
   );
 }
 
+/**
+ * Yapay zekânın "piyasaları çok etkileyebilir" dediği haberlerde başlığın
+ * üstündeki kırmızı etiket. Renk tek başına anlam taşımasın diye yazılı.
+ */
+export function MarketMovingBadge() {
+  return (
+    <p className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-red-700">
+      <span aria-hidden="true">●</span> Çok önemli · piyasaları etkileyebilir
+    </p>
+  );
+}
+
+/** Önemli haberin başlığı kırmızı, diğerleri normal. */
+export function titleColor(summary: { marketMoving: boolean }): string {
+  return summary.marketMoving ? "text-red-700" : "text-black";
+}
+
 type AiSummary = { aiBrief: string | null; aiOpinion: string | null };
 
 const AI_NOTICE =
@@ -125,8 +142,12 @@ export function StoryCard({ story, showDate = false }: { story: FeedStory; showD
   if (!summary) return null;
   return (
     <article className="space-y-2 py-5">
-      <h3 className="text-lg font-bold leading-snug text-black">
-        <Link href={`/haber/${story.slug}`} className="hover:text-blue-700">
+      {summary.marketMoving && <MarketMovingBadge />}
+      <h3 className={`text-lg font-bold leading-snug ${titleColor(summary)}`}>
+        <Link
+          href={`/haber/${story.slug}`}
+          className={summary.marketMoving ? "hover:underline" : "hover:text-blue-700"}
+        >
           {summary.title}
         </Link>
       </h3>

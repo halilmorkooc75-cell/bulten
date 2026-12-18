@@ -1,0 +1,1 @@
+ALTER TABLE "story_summaries" ADD COLUMN "market_moving" boolean DEFAULT false NOT NULL;
