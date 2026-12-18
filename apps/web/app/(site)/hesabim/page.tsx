@@ -42,7 +42,7 @@ const messages: Record<string, { text: string; ok: boolean }> = {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ durum?: string; takip?: string }>;
+  searchParams: Promise<{ durum?: string; takip?: string; iptal?: string }>;
 }) {
   const member = await getCurrentMember();
   if (!member) redirect("/giris");
@@ -69,12 +69,25 @@ export default async function AccountPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">Hesabım</h1>
-        <form action={memberLogout} className="ml-auto text-sm text-gray-600">
-          <span className="mr-3">{member.email}</span>
-          <button type="submit" className="underline hover:text-gray-900">
-            Çıkış yap
-          </button>
-        </form>
+        <div className="ml-auto flex flex-wrap items-center gap-3 text-sm text-gray-600">
+          <span>{member.email}</span>
+          {active && (
+            <Link
+              href="/hesabim?iptal=onay#iptal"
+              className="rounded-md px-3 py-1.5 font-semibold text-red-700 ring-1 ring-red-300 hover:bg-red-50"
+            >
+              Aboneliği iptal et
+            </Link>
+          )}
+          <form action={memberLogout}>
+            <button
+              type="submit"
+              className="rounded-md px-3 py-1.5 font-semibold text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50"
+            >
+              Çıkış yap
+            </button>
+          </form>
+        </div>
       </div>
 
       {message && (
@@ -92,7 +105,7 @@ export default async function AccountPage({
         </h2>
         <p className="text-sm text-gray-700">
           {active
-            ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir. Hiç e-posta istemiyorsanız sayfanın altından aboneliği iptal edebilirsiniz."
+            ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir. Hiç e-posta istemiyorsanız sağ üstteki "Aboneliği iptal et" düğmesini kullanın."
             : "Haftalık bülteni ya da seçtiğiniz konulardaki anlık haberleri e-postanıza gönderelim."}
         </p>
         <form action={saveMembershipAction} className="space-y-4">
@@ -205,7 +218,7 @@ export default async function AccountPage({
             durur. Takip ettiğiniz şirketler ve konularınız hesabınızda kalır; istediğiniz zaman bu
             sayfadan yeniden abone olabilirsiniz.
           </p>
-          <details className="group">
+          <details className="group" open={params.iptal === "onay"}>
             <summary className="inline-block cursor-pointer list-none rounded-md px-4 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-300 hover:bg-red-50 group-open:hidden">
               Aboneliği iptal et
             </summary>
