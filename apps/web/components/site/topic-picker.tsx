@@ -15,10 +15,13 @@ export function TopicPicker({
   idPrefix,
   categories,
   initial,
+  followsCompanies = false,
 }: {
   idPrefix: string;
   categories: CategoryOption[];
   initial?: { frequency: string; keywords: string[]; categories: string[] };
+  /** Şirket takip ediliyorsa boş filtre "her haber" değil, "yalnız o şirketler" demektir. */
+  followsCompanies?: boolean;
 }) {
   const [frequency, setFrequency] = useState(
     initial?.frequency === "instant" ? "instant" : "weekly",
@@ -103,7 +106,9 @@ export function TopicPicker({
             </div>
           )}
           <p className="text-xs text-gray-600">
-            Hiçbir konu ya da kategori seçmezseniz sitede yayınlanan bütün haberler gönderilir.
+            {followsCompanies
+              ? "Hiçbir konu ya da kategori seçmezseniz yalnız takip ettiğiniz şirketlerin haberleri gönderilir."
+              : "Hiçbir konu ya da kategori seçmezseniz sitede yayınlanan bütün haberler gönderilir."}
           </p>
         </div>
       )}

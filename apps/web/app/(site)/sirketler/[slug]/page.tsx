@@ -5,6 +5,8 @@ import { connection } from "next/server";
 import { COMPANY_PROFILES_CHECKED, getCompany, tradingViewSymbol } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
 import { CompanyBadge, CompanyInfobox } from "@/components/site/company-card";
+import { CompanyFollow } from "@/components/site/company-follow";
+import { getCurrentMember } from "@/lib/auth/member-session";
 import { formatLongDate } from "@/components/site/format";
 import { StockChart } from "@/components/site/stock-chart";
 import { StoryCard } from "@/components/site/story-card";
@@ -261,10 +263,14 @@ function Quarters({ slug, rows }: { slug: string; rows: CompanyQuarterRow[] }) {
   );
 }
 
-export default async function CompanyPage({ params }: Params) {
+export default async function CompanyPage({
+  params,
+  searchParams,
+}: Params & { searchParams: Promise<{ takip?: string }> }) {
   await connection();
   const company = getCompany((await params).slug);
   if (!company) notFound();
+  const [member, { takip }] = await Promise.all([getCurrentMember(), searchParams]);
 
   const db = getDb();
   const hasStock = company.status === "public" && !!company.ticker;
@@ -286,6 +292,7 @@ export default async function CompanyPage({ params }: Params) {
             <p className="text-gray-500">{company.sector}</p>
           </div>
         </header>
+        <CompanyFollow company={company} member={member} notice={takip} />
 
         <div className="lg:hidden">
           <CompanyInfobox company={company} />

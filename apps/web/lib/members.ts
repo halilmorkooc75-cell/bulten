@@ -296,3 +296,50 @@ export async function cancelMembership(
     .set({ status: "unsubscribed", unsubscribedAt: now, confirmToken: null })
     .where(and(eq(subscribers.id, subscriberId), eq(subscribers.status, "active")));
 }
+
+/** Bir kişinin takip edebileceği en çok şirket sayısı. */
+export const MAX_FOLLOWED_COMPANIES = 30;
+
+/**
+ * Şirketi takibe alır ya da bırakır. Abonelik aktif değilse (ilk takip),
+ * `activate` ile açık rıza kaydedilerek anlık abonelik konu seçmeden başlar:
+ * böylece yalnız takip edilen şirketlerin haberleri gelir.
+ */
+export async function setCompanyFollow(
+  db: Database,
+  subscriberId: string,
+  slug: string,
+  follow: boolean,
+  options: { activate?: { ip: string | null }; now?: Date } = {},
+): Promise<void> {
+  const current = await db.query.subscribers.findFirst({
+    where: eq(subscribers.id, subscriberId),
+    columns: { companies: true, status: true },
+  });
+  if (!current) return;
+  const companies = follow
+    ? [...new Set([...current.companies, slug])].slice(0, MAX_FOLLOWED_COMPANIES)
+    : current.companies.filter((s) => s !== slug);
+  if (follow && current.status !== "active" && options.activate) {
+    const now = options.now ?? new Date();
+    const ip = options.activate.ip;
+    await db
+      .update(subscribers)
+      .set({
+        companies,
+        frequency: "instant",
+        keywords: [],
+        categories: [],
+        status: "active",
+        confirmedAt: now,
+        confirmToken: null,
+        confirmTokenExpiresAt: null,
+        unsubscribedAt: null,
+        consentAt: now,
+        consentIp: ip && isIP(ip) ? ip : null,
+      })
+      .where(eq(subscribers.id, subscriberId));
+    return;
+  }
+  await db.update(subscribers).set({ companies }).where(eq(subscribers.id, subscriberId));
+}

@@ -5,7 +5,39 @@ import { createDatabase, schema, type DatabaseConnection } from "@bulten/databas
 import { runMigrations } from "@bulten/database/migrate";
 import { seedDatabase } from "@bulten/database/seed";
 import { PermanentSendError, type Mailer, type OutgoingEmail } from "../src/email/mailer";
-import { sendInstantAlerts } from "../src/pipeline/send-instant";
+import { matchesSubscription, sendInstantAlerts } from "../src/pipeline/send-instant";
+
+describe("şirket takibi eşleştirmesi", () => {
+  const nvidiaStory = { text: "NVIDIA yeni çip", categories: [], companies: ["nvidia"] };
+  const otherStory = { text: "Başka bir haber", categories: ["acik-kaynak"], companies: [] };
+  const base = { keywords: [], categories: [], companies: [] };
+
+  it("takip edilen şirketin haberi her abonelik türünde gider", () => {
+    const weekly = { ...base, frequency: "weekly", companies: ["nvidia"] };
+    expect(matchesSubscription(nvidiaStory, weekly)).toBe(true);
+    expect(matchesSubscription(otherStory, weekly)).toBe(false);
+  });
+
+  it("konu seçmeyen anlık abone şirket takip ediyorsa yalnız onları alır", () => {
+    const onlyCompanies = { ...base, frequency: "instant", companies: ["nvidia"] };
+    expect(matchesSubscription(nvidiaStory, onlyCompanies)).toBe(true);
+    expect(matchesSubscription(otherStory, onlyCompanies)).toBe(false);
+    expect(matchesSubscription(otherStory, { ...base, frequency: "instant" })).toBe(true);
+  });
+
+  it("konu filtresi ile şirket takibi birlikte çalışır", () => {
+    const both = {
+      ...base,
+      frequency: "instant",
+      categories: ["acik-kaynak"],
+      companies: ["openai"],
+    };
+    expect(matchesSubscription(otherStory, both)).toBe(true);
+    expect(matchesSubscription(nvidiaStory, both)).toBe(false);
+    // Haftalık abonede konu filtresi anlık gönderim yapmaz.
+    expect(matchesSubscription(otherStory, { ...both, frequency: "weekly" })).toBe(false);
+  });
+});
 
 const SITE = "https://ornek.com";
 
@@ -60,6 +92,7 @@ describe.skipIf(!url)("anlık haber e-postaları", () => {
     status?: "active" | "pending";
     keywords?: string[];
     categories?: string[];
+    companies?: string[];
     confirmedAt?: Date;
   }) {
     const [row] = await conn.db
@@ -71,6 +104,7 @@ describe.skipIf(!url)("anlık haber e-postaları", () => {
         frequency: values.frequency ?? "instant",
         keywords: values.keywords ?? [],
         categories: values.categories ?? [],
+        companies: values.companies ?? [],
         confirmedAt: values.confirmedAt ?? new Date(Date.now() - 60_000),
       })
       .returning();
@@ -164,6 +198,23 @@ describe.skipIf(!url)("anlık haber e-postaları", () => {
     await sendInstantAlerts(conn.db, third, { siteUrl: SITE });
     expect(third.to(claudeFan.email)).toHaveLength(1);
     expect(third.to(openSource.email)).toHaveLength(0);
+  });
+
+  it("takip edilen şirketin haberini haftalık aboneye de anlık gönderir", async () => {
+    const follower = await makeSubscriber({ frequency: "weekly", companies: ["cohere"] });
+    const story = await makeStory(`Cohere ${word}Command modelini tanıttı`);
+    await makeStory(`${word}başka bir şirketin haberi`);
+
+    const mailer = new FakeMailer();
+    await sendInstantAlerts(conn.db, mailer, { siteUrl: SITE });
+    const mails = mailer.to(follower.email);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.html).toContain(`${word}Command`);
+    expect(mails[0]!.html).not.toContain(`${word}başka`);
+    const rows = await conn.db.query.instantDeliveries.findMany({
+      where: eq(schema.instantDeliveries.subscriberId, follower.id),
+    });
+    expect(rows.map((r) => r.storyId)).toContain(story.id);
   });
 
   it("kalıcı hatada gönderimi başarısız işaretler ve tekrar denemez", async () => {

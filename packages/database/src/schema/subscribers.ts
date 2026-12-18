@@ -35,6 +35,14 @@ export const subscribers = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /**
+     * Takip edilen şirketler (@bulten/config/companies slug'ları). Bu şirketlerin
+     * haberleri, abonelik türünden bağımsız olarak anlık e-postayla gider.
+     */
+    companies: text("companies")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Çift onay linkindeki token; onaydan sonra silinir. */
     confirmToken: text("confirm_token"),
     confirmTokenExpiresAt: timestamp("confirm_token_expires_at", { withTimezone: true }),
