@@ -12,6 +12,11 @@ import {
 } from "../src/ai/types";
 import { ingestItems } from "../src/pipeline/ingest";
 import { summarizeStoriesInBatches, summarizeStory } from "../src/pipeline/summarize";
+import {
+  FALLBACK_SUMMARY_MODEL,
+  publishWithoutSummary,
+  upgradeFallbackSummaries,
+} from "../src/pipeline/fallback";
 import type { Source } from "../src/sources";
 
 const url = process.env.DATABASE_URL;
@@ -274,5 +279,70 @@ describe.skipIf(!url)("ingest and summarize pipeline", () => {
       "summarized",
       "new",
     ]);
+  });
+
+  it("publishes a long-unsummarized story from its source text, then upgrades it", async () => {
+    const title = `${uniq()} fallback story`;
+    const { newStoryIds } = await ingestItems(
+      conn.db,
+      blog,
+      [
+        {
+          url: `https://example.com/${run}/fallback`,
+          title,
+          content: "<p>First sentence of the source.</p> <p>Second &amp; last.</p>",
+        },
+      ],
+      now,
+    );
+    const storyId = newStoryIds[0]!;
+    const later = new Date(now.getTime() + 60 * 60_000);
+
+    // Henüz süresi dolmadı: dokunulmaz.
+    await publishWithoutSummary(conn.db, {
+      olderThanMs: 2 * 60 * 60_000,
+      lookbackMs: 86_400_000,
+      limit: 1000,
+      now: later,
+    });
+    let story = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, storyId) });
+    expect(story?.status).toBe("new");
+
+    await publishWithoutSummary(conn.db, {
+      olderThanMs: 30 * 60_000,
+      lookbackMs: 86_400_000,
+      limit: 1000,
+      now: later,
+    });
+    story = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, storyId) });
+    expect(story?.status).toBe("approved");
+    expect(story?.publishedAt?.getTime()).toBe(later.getTime());
+    let summary = await conn.db.query.storySummaries.findFirst({
+      where: eq(schema.storySummaries.storyId, storyId),
+    });
+    expect(summary).toMatchObject({
+      title,
+      whatHappened: "First sentence of the source. Second & last.",
+      model: FALLBACK_SUMMARY_MODEL,
+    });
+
+    const fake = new FakeSummarizer();
+    const batcher: BatchSummarizer = {
+      summarizeMany: (inputs) => Promise.all(inputs.map((input) => fake.summarize(input))),
+    };
+    const upgraded = await upgradeFallbackSummaries(conn.db, batcher, {
+      lookbackMs: 86_400_000,
+      limit: 1000,
+      now: later,
+    });
+    expect(upgraded).toBeGreaterThanOrEqual(1);
+    summary = await conn.db.query.storySummaries.findFirst({
+      where: eq(schema.storySummaries.storyId, storyId),
+    });
+    expect(summary).toMatchObject({ title: `Özet: ${title}`, model: fake.model });
+    story = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, storyId) });
+    expect(story?.status).toBe("approved");
+    expect(story?.publishedAt?.getTime()).toBe(later.getTime());
+    expect(story?.llmImportance).toBe(4);
   });
 });

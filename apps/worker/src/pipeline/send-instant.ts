@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { findCompaniesInText, getCompany } from "@bulten/config/companies";
 import { hasFilter, matchesFilter, type TopicFilter } from "@bulten/config/topics";
 import { renderInstantAlert, type IssueEmailStory } from "@bulten/email-templates";
 import { schema, type Database } from "@bulten/database";
 import { PermanentSendError, type Mailer, type OutgoingEmail } from "../email/mailer";
+import { FALLBACK_SUMMARY_MODEL } from "./fallback";
 import { BATCH_SIZE } from "./send-issue";
 import { primarySourceNames } from "./source-names";
 
@@ -83,6 +84,8 @@ async function recentStories(db: Database, siteUrl: string, since: Date) {
         inArray(stories.status, ["approved", "published"]),
         isNotNull(stories.publishedAt),
         gte(stories.publishedAt, since),
+        // Kaynak metninden hazırlanan geçici kart Türkçe özeti gelince gönderilir.
+        or(isNull(storySummaries.model), ne(storySummaries.model, FALLBACK_SUMMARY_MODEL)),
       ),
     )
     .orderBy(desc(stories.importanceScore), desc(stories.publishedAt));

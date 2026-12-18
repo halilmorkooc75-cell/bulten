@@ -19,6 +19,9 @@ import { writeIssueIntro } from "./pipeline/intro";
 import { sendInstantAlerts } from "./pipeline/send-instant";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
 import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize";
+import { publishWithoutSummary, upgradeFallbackSummaries } from "./pipeline/fallback";
+import { checkFeedHealth } from "./pipeline/health";
+import { Redis } from "ioredis";
 
 /**
  * Ücretsiz barındırma için tek seferlik çalışma: sürekli açık bir sunucu
@@ -40,6 +43,13 @@ const MAX_SUMMARIES_PER_RUN = Number(process.env.MAX_SUMMARIES_PER_RUN || 45);
 const SUMMARY_BATCH_SIZE = Number(process.env.SUMMARY_BATCH_SIZE || 15);
 /** Bundan eski, hâlâ özetlenmemiş hikâyelerle uğraşılmaz. */
 const SUMMARY_LOOKBACK_MS = 3 * 86_400_000;
+/**
+ * Bu kadar dakikadır özetlenemeyen haber, kaynak metninden hazırlanan geçici
+ * kartla yayınlanır; Türkçe özet gelince kart güncellenir.
+ */
+const FALLBACK_AFTER_MS = Number(process.env.FALLBACK_AFTER_MINUTES || 30) * 60_000;
+/** Bu kadar saattir yeni haber yayınlanmadıysa yöneticiye e-posta gider. */
+const STALE_ALERT_MS = Number(process.env.STALE_ALERT_HOURS || 4) * 3_600_000;
 
 const { db, close: closeDb } = createDatabase(env.DATABASE_URL, { max: 4 });
 const connection = { url: env.REDIS_URL, maxRetriesPerRequest: null };
@@ -75,6 +85,9 @@ async function ingest() {
   );
   console.log(`[ingest] ${active.length} kaynak tarandı, ${newStories} yeni hikâye`);
 }
+
+/** Bu turda yapay zekâ özeti başarısız olduysa geçici kartları güncellemeyi deneme. */
+let aiUnavailable = false;
 
 async function summarize() {
   if (env.AUTO_PUBLISH) {
@@ -122,6 +135,7 @@ async function summarize() {
         autoPublish: env.AUTO_PUBLISH,
       },
     );
+    aiUnavailable = report.failed > 0 || report.stoppedEarly === "rate_limited";
     console.log(
       `[summarize] ${ai.name}: ${report.summarized}/${pending.length} hikâye özetlendi` +
         (report.failed ? `, ${report.failed} başarısız` : "") +
@@ -147,6 +161,59 @@ async function summarize() {
     }
   }
   console.log(`[summarize] ${ai.name}: ${done}/${pending.length} hikâye özetlendi`);
+}
+
+/**
+ * Akışın durmaması için: önce geçici kartla yayınlanmış haberlerin Türkçe
+ * özetini yeniden dener, sonra uzun süredir özetlenemeyen haberleri geçici
+ * kartla yayınlar.
+ */
+async function keepFeedFlowing() {
+  if (ai?.batchSummarizer && !aiUnavailable) {
+    try {
+      const upgraded = await upgradeFallbackSummaries(db, ai.batchSummarizer, {
+        lookbackMs: SUMMARY_LOOKBACK_MS,
+        limit: SUMMARY_BATCH_SIZE,
+      });
+      if (upgraded > 0) console.log(`[fallback] ${upgraded} geçici kart Türkçe özetle güncellendi`);
+    } catch (error) {
+      console.warn(`[fallback] geçici kartlar güncellenemedi: ${(error as Error).message}`);
+    }
+  }
+  const published = await publishWithoutSummary(db, {
+    olderThanMs: FALLBACK_AFTER_MS,
+    lookbackMs: SUMMARY_LOOKBACK_MS,
+    limit: MAX_SUMMARIES_PER_RUN,
+  });
+  if (published > 0) {
+    console.warn(
+      `[fallback] özetlenemeyen ${published} haber kaynak metniyle geçici olarak yayınlandı`,
+    );
+  }
+}
+
+/** Uzun süredir yeni haber yoksa yöneticiyi e-postayla uyarır. */
+async function feedHealth() {
+  const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2, lazyConnect: true });
+  try {
+    const health = await checkFeedHealth(db, {
+      staleMs: STALE_ALERT_MS,
+      adminEmail: process.env.ADMIN_EMAIL?.trim() || undefined,
+      mailer,
+      siteUrl: env.SITE_URL,
+      store: {
+        setOnce: async (key, ttl) => (await redis.set(key, "1", "EX", ttl, "NX")) === "OK",
+      },
+    });
+    if (health.stale) {
+      console.warn(
+        `[health] son haber: ${health.lastPublishedAt?.toISOString() ?? "yok"}` +
+          (health.alerted ? " — yöneticiye uyarı e-postası gönderildi" : ""),
+      );
+    }
+  } finally {
+    redis.disconnect();
+  }
 }
 
 /** Panelin bıraktığı bekleyen işleri sırayla alır, işler ve kuyruktan siler. */
@@ -240,9 +307,11 @@ try {
   await step("bülten gönderimi", sendDue);
   await step("toplama", ingest);
   await step("özetleme", summarize);
+  await step("akış güvencesi", keepFeedFlowing);
   await step("anlık e-postalar", sendInstant);
   await step("şirket bilançoları", companyFinancials);
   await step("şirket raporları", companyReports);
+  await step("akış kontrolü", feedHealth);
 } finally {
   await closeDb();
   console.log(`[run-once] bitti (${Math.round((Date.now() - started) / 1000)} sn)`);

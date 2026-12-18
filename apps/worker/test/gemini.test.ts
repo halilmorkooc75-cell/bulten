@@ -135,6 +135,24 @@ describe("GeminiSummarizer", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("moves to the backup model right away when the main model times out", async () => {
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        throw new DOMException("timed out", "TimeoutError");
+      })
+      .mockImplementationOnce(
+        async () =>
+          new Response(JSON.stringify(interaction(JSON.stringify(card))), { status: 200 }),
+      );
+    const summarizer = new GeminiSummarizer(new GeminiClient("key", fetch, [0, 0]), "lite", [
+      "flash",
+    ]);
+    await summarizer.summarize(input("A"));
+    const models = fetch.mock.calls.map((call) => JSON.parse(call[1].body).model);
+    expect(models).toEqual(["lite", "flash"]);
+  });
+
   it("reads the error message from an array-shaped error body", async () => {
     const summarizer = new GeminiSummarizer(
       new GeminiClient("key", fakeFetch([{ error: { message: "API key not valid." } }], 400)),

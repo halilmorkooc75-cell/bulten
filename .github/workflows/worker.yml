@@ -23,7 +23,8 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Bir çalışma içinde worker birkaç kez döner (aşağıya bakın).
+    timeout-minutes: 75
     env:
       NODE_ENV: production
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -59,4 +60,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Veritabanı tablolarını günceller, kaynak listesini ve editörü ekler (tekrar çalışması güvenli).
       - run: pnpm db:release
-      - run: pnpm worker:once
+      # GitHub "10 dakikada bir" zamanlamasını yoğunlukta 40-60 dakikaya
+      # seyreltiyor. Bu yüzden her çalışma worker'ı 10 dakika arayla 5 kez
+      # döndürür; bir sonraki çalışma kuyrukta bekler ve hemen ardından başlar.
+      # Böylece haberler GitHub ne kadar seyreltirse seyreltsin ~10 dakikada
+      # bir toplanır. (Herkese açık repoda Actions dakikaları ücretsizdir.)
+      - name: Worker (10 dk arayla 5 tur)
+        run: |
+          status=0
+          for round in 1 2 3 4 5; do
+            echo "::group::Tur $round"
+            start=$(date +%s)
+            pnpm worker:once || status=1
+            echo "::endgroup::"
+            if [ "$round" -lt 5 ]; then
+              wait=$((600 - ($(date +%s) - start)))
+              [ "$wait" -gt 0 ] && sleep "$wait"
+            fi
+          done
+          exit $status
