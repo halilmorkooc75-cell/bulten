@@ -6,6 +6,7 @@ import { findCompaniesInText } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
 import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
+import { ListenButton } from "@/components/site/listen-button";
 import { ReportStory } from "@/components/site/report-story";
 import {
   AiInsight,
@@ -17,6 +18,7 @@ import {
 import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
+import { speechSections } from "@/lib/site/speech";
 import { getPublicStory } from "@/lib/site/stories";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -85,6 +87,9 @@ export default async function StoryPage({ params }: Params) {
         </h1>
         <CategoryPills story={story} />
         <SourceLine story={story} size="base" />
+        <div>
+          <ListenButton sections={speechSections(summary)} size="base" />
+        </div>
       </header>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Ne oldu?</h2>
