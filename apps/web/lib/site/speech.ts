@@ -75,3 +75,31 @@ function splitLong(text: string, max: number): string[] {
 function clean(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
+
+/** Okumanın vardığı yer: kaçıncı parça ve o parçada kaçıncı karakter. */
+export type SpeechPosition = { chunk: number; char: number };
+
+/**
+ * Hız değişince okuma baştan değil, o an okunan cümlenin başından sürsün:
+ * kalan parçaları döndürür, ilk parça içinde bulunulan cümleden başlar.
+ */
+export function remainingChunks(chunks: string[], pos: SpeechPosition): string[] {
+  const index = Math.min(Math.max(pos.chunk, 0), chunks.length);
+  const current = chunks[index];
+  if (current === undefined) return [];
+  const rest = chunks.slice(index + 1);
+  const start = sentenceStart(current, pos.char);
+  const head = current.slice(start).trim();
+  return head ? [head, ...rest] : rest;
+}
+
+/** `char` konumunu içeren cümlenin başlangıcı (yoksa 0). */
+function sentenceStart(text: string, char: number): number {
+  const limit = Math.min(Math.max(char, 0), text.length);
+  let start = 0;
+  const re = /[.!?…]+["'”’)]*\s+/g;
+  for (let m = re.exec(text); m && m.index + m[0].length <= limit; m = re.exec(text)) {
+    start = m.index + m[0].length;
+  }
+  return start;
+}

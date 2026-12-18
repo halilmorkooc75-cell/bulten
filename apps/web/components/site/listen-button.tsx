@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { speechChunks } from "@/lib/site/speech";
+import { remainingChunks, speechChunks, type SpeechPosition } from "@/lib/site/speech";
 
 type Status = "idle" | "playing" | "paused";
 
@@ -36,6 +36,9 @@ export function ListenButton({
   const [status, setStatus] = useState<Status>("idle");
   const [rateIndex, setRateIndex] = useState(0);
   const runId = useRef(0);
+  /** Okunmakta olan parçalar ve içlerinde varılan yer (hız değişince oradan sürer). */
+  const queue = useRef<string[]>([]);
+  const position = useRef<SpeechPosition>({ chunk: 0, char: 0 });
   const id = useRef(Math.random().toString(36).slice(2));
 
   useEffect(() => {
@@ -62,18 +65,31 @@ export function ListenButton({
 
   if (!supported) return null;
 
-  function speak(rate: number) {
+  /** `chunks` verilmezse haber baştan okunur. */
+  function speak(rate: number, chunks: string[] = speechChunks(sections)) {
     const synth = window.speechSynthesis;
     window.dispatchEvent(new CustomEvent(START_EVENT, { detail: id.current }));
     synth.cancel();
     const run = ++runId.current;
-    const chunks = speechChunks(sections);
+    queue.current = chunks;
+    position.current = { chunk: 0, char: 0 };
+    if (chunks.length === 0) {
+      setStatus("idle");
+      return;
+    }
     const voice = turkishVoice();
     chunks.forEach((text, i) => {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "tr-TR";
       if (voice) u.voice = voice;
       u.rate = rate;
+      u.onstart = () => {
+        if (runId.current === run) position.current = { chunk: i, char: 0 };
+      };
+      // Kelime kelime ilerleme; her tarayıcı göndermez, o zaman parça başı yeter.
+      u.onboundary = (e) => {
+        if (runId.current === run) position.current = { chunk: i, char: e.charIndex };
+      };
       if (i === chunks.length - 1) {
         u.onend = () => {
           if (runId.current === run) setStatus("idle");
@@ -110,8 +126,9 @@ export function ListenButton({
   function changeRate() {
     const next = (rateIndex + 1) % RATES.length;
     setRateIndex(next);
-    // Hız okuma sırasında değiştirilemiyor; baştan yeni hızla başlatılır.
-    if (status !== "idle") speak(rateAt(next));
+    // Hız okuma sırasında değiştirilemiyor; okunan cümlenin başından yeni hızla
+    // sürdürülür (haber baştan okunmaz).
+    if (status !== "idle") speak(rateAt(next), remainingChunks(queue.current, position.current));
   }
 
   const text = size === "base" ? "text-sm" : "text-xs";
