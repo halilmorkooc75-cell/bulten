@@ -4,6 +4,7 @@ import { getCompany } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
 import { CategoryNav, CompanyNav, Feed, Pagination, pageFromParam } from "@/components/site/feed";
 import { SubscribeForm } from "@/components/site/subscribe-form";
+import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
 import { listFeed, listPublicCategories } from "@/lib/site/stories";
 
@@ -17,9 +18,10 @@ export default async function HomePage({
   const page = pageFromParam(params.sayfa);
   const company = params.sirket ? getCompany(params.sirket) : undefined;
   const db = getDb();
-  const [feed, categories] = await Promise.all([
+  const [feed, categories, member] = await Promise.all([
     listFeed(db, { page, companyAliases: company?.aliases }),
     listPublicCategories(db),
+    getCurrentMember(),
   ]);
 
   return (
@@ -31,9 +33,11 @@ export default async function HomePage({
             Yapay zekâ dünyasındaki önemli gelişmeler, editör seçkisiyle her gün burada; haftanın
             özeti her hafta e-postanızda. Her haber için iki soru: Ne oldu? Neden önemli?
           </p>
-          <div id="abone" className="mt-5">
-            <SubscribeForm source="ana-sayfa" />
-          </div>
+          {member?.status !== "active" && (
+            <div id="abone" className="mt-5">
+              <SubscribeForm source="ana-sayfa" />
+            </div>
+          )}
         </section>
       )}
       <div className="space-y-3">

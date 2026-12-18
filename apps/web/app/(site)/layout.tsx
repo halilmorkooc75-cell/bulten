@@ -55,6 +55,17 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
                 className="w-40 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm sm:w-56"
               />
             </form>
+            {member?.status === "active" && (
+              <Link
+                href="/hesabim"
+                title={`Abonesiniz: ${
+                  member.frequency === "instant" ? "seçtiğiniz anlık haberler" : "haftalık bülten"
+                } ${member.email} adresine geliyor. Tercihleri değiştirmek için tıklayın.`}
+                className="rounded-md bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-900 ring-1 ring-green-200 hover:ring-green-800"
+              >
+                Abonesiniz
+              </Link>
+            )}
             <Link
               href={member ? "/hesabim" : "/giris"}
               className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-500"
