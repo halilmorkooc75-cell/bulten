@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMPANIES, findCompaniesInText, getCompany } from "./companies";
+import { COMPANIES, findCompaniesInText, getCompany, tradingViewSymbol } from "./companies";
 
 describe("şirket profilleri", () => {
   it("slug'lar eşsiz, halka açık şirketlerin SEC numarası var", () => {
@@ -34,5 +34,17 @@ describe("şirket profilleri", () => {
   it("sınır kadar şirket döner", () => {
     const found = findCompaniesInText({ title: "Google, Microsoft, Meta ve Amazon yarışıyor" }, 2);
     expect(found).toHaveLength(2);
+  });
+});
+
+describe("TradingView sembolü", () => {
+  it("borsa ve koddan sembol üretir", () => {
+    expect(tradingViewSymbol(getCompany("nvidia")!)).toBe("NASDAQ:NVDA");
+    expect(tradingViewSymbol(getCompany("tsmc")!)).toBe("NYSE:TSM");
+    expect(tradingViewSymbol(getCompany("ibm")!)).toBe("NYSE:IBM");
+    expect(tradingViewSymbol(getCompany("openai")!)).toBeNull();
+    for (const company of COMPANIES.filter((c) => c.status === "public")) {
+      expect(tradingViewSymbol(company)).toMatch(/^(NASDAQ|NYSE):[A-Z]+$/);
+    }
   });
 });

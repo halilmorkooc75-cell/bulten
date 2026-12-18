@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { COMPANY_PROFILES_CHECKED, getCompany } from "@bulten/config/companies";
+import { COMPANY_PROFILES_CHECKED, getCompany, tradingViewSymbol } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
 import { CompanyBadge, CompanyInfobox } from "@/components/site/company-card";
 import { formatLongDate } from "@/components/site/format";
@@ -207,6 +207,7 @@ export default async function CompanyPage({ params }: Params) {
                 eps={latestWithEps?.epsDiluted ?? null}
                 epsCurrency={latestWithEps?.currency ?? null}
                 epsLabel={latestWithEps ? fiscalYearLabel(latestWithEps) : null}
+                tradingViewSymbol={tradingViewSymbol(company)}
               />
             ) : (
               <p className="text-gray-600">
@@ -214,7 +215,8 @@ export default async function CompanyPage({ params }: Params) {
               </p>
             )}
             <p className="text-xs text-gray-500">
-              Fiyatlar Yahoo Finance verisidir ve borsaya göre 15 dakikaya kadar gecikmeli olabilir.
+              Grafik TradingView&apos;dan yüklenir; ücretsiz sürümde ABD borsaları 15 dakika
+              gecikmelidir. Fiyat kartları ve F/K Yahoo Finance verisiyle dakikada bir güncellenir.
               F/K oranı, güncel fiyatın son mali yılın hisse başı kârına bölünmesiyle hesaplanır.
               Yatırım tavsiyesi değildir.
             </p>

@@ -7,6 +7,7 @@ import {
   type StockChart as StockChartData,
   type StockRange,
 } from "@/lib/site/stocks";
+import { TradingViewChart } from "./tradingview-chart";
 
 const W = 640;
 const H = 220;
@@ -45,9 +46,18 @@ type Props = {
   eps: number | null;
   epsCurrency: string | null;
   epsLabel: string | null;
+  /** Verilirse grafik TradingView aracıyla çizilir; fiyat kartları yine güncellenir. */
+  tradingViewSymbol?: string | null;
 };
 
-export function StockChart({ slug, initial, eps, epsCurrency, epsLabel }: Props) {
+export function StockChart({
+  slug,
+  initial,
+  eps,
+  epsCurrency,
+  epsLabel,
+  tradingViewSymbol,
+}: Props) {
   const [chart, setChart] = useState(initial);
   const [range, setRange] = useState<StockRange>(initial.range);
   const [loading, setLoading] = useState(false);
@@ -136,107 +146,113 @@ export function StockChart({ slug, initial, eps, epsCurrency, epsLabel }: Props)
             </p>
           )}
         </div>
-        <div role="group" aria-label="Grafik aralığı" className="flex gap-1">
-          {(Object.keys(STOCK_RANGES) as StockRange[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setRange(key)}
-              aria-pressed={range === key}
-              className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                range === key
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-              }`}
-            >
-              {STOCK_RANGES[key].label}
-            </button>
-          ))}
-        </div>
+        {!tradingViewSymbol && (
+          <div role="group" aria-label="Grafik aralığı" className="flex gap-1">
+            {(Object.keys(STOCK_RANGES) as StockRange[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setRange(key)}
+                aria-pressed={range === key}
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                  range === key
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                {STOCK_RANGES[key].label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className={`relative transition-opacity ${loading ? "opacity-50" : ""}`}>
-        {geometry ? (
-          <svg
-            ref={svgRef}
-            viewBox={`0 0 ${W} ${H}`}
-            className="h-56 w-full touch-none select-none"
-            preserveAspectRatio="none"
-            role="img"
-            aria-label={`${chart.ticker} hisse fiyatı grafiği, son ${STOCK_RANGES[chart.range].label}`}
-            onPointerMove={onMove}
-            onPointerDown={onMove}
-            onPointerLeave={() => setHover(null)}
-          >
-            <defs>
-              <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-blue-600)" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="var(--color-blue-600)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {chart.range === "1g" && chart.previousClose && (
-              <line
-                x1={0}
-                x2={W}
-                y1={geometry.y(chart.previousClose)}
-                y2={geometry.y(chart.previousClose)}
-                stroke="var(--color-gray-400)"
-                strokeDasharray="4 4"
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-            <path d={geometry.area} fill={`url(#${gradientId})`} />
-            <path
-              d={geometry.path}
-              fill="none"
-              stroke="var(--color-blue-600)"
-              strokeWidth={2}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            {hover !== null && hovered && (
-              <>
+      {tradingViewSymbol ? (
+        <TradingViewChart symbol={tradingViewSymbol} />
+      ) : (
+        <div className={`relative transition-opacity ${loading ? "opacity-50" : ""}`}>
+          {geometry ? (
+            <svg
+              ref={svgRef}
+              viewBox={`0 0 ${W} ${H}`}
+              className="h-56 w-full touch-none select-none"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={`${chart.ticker} hisse fiyatı grafiği, son ${STOCK_RANGES[chart.range].label}`}
+              onPointerMove={onMove}
+              onPointerDown={onMove}
+              onPointerLeave={() => setHover(null)}
+            >
+              <defs>
+                <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor="var(--color-blue-600)" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="var(--color-blue-600)" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {chart.range === "1g" && chart.previousClose && (
                 <line
-                  x1={geometry.x(hover)}
-                  x2={geometry.x(hover)}
-                  y1={0}
-                  y2={H}
+                  x1={0}
+                  x2={W}
+                  y1={geometry.y(chart.previousClose)}
+                  y2={geometry.y(chart.previousClose)}
                   stroke="var(--color-gray-400)"
+                  strokeDasharray="4 4"
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"
                 />
-                <circle
-                  cx={geometry.x(hover)}
-                  cy={geometry.y(hovered.c)}
-                  r={4}
-                  fill="var(--color-blue-600)"
-                  stroke="var(--color-white)"
-                  strokeWidth={2}
-                  vectorEffect="non-scaling-stroke"
-                />
-              </>
-            )}
-          </svg>
-        ) : (
-          <p className="py-16 text-center text-sm text-gray-500">Bu aralık için veri yok.</p>
-        )}
-        {hovered && hover !== null && (
-          <div
-            className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-md bg-gray-900 px-2 py-1 text-xs whitespace-nowrap text-white shadow"
-            style={{ left: `${(hover / Math.max(1, points.length - 1)) * 100}%` }}
-          >
-            <span className="font-semibold tabular-nums">{money.format(hovered.c)}</span>
-            <span className="ml-1 opacity-80">{formatPointTime(hovered.t, chart.range)}</span>
-          </div>
-        )}
-        {geometry && (
-          <div className="flex justify-between text-xs text-gray-500 tabular-nums">
-            <span>En düşük {money.format(geometry.min)}</span>
-            <span>En yüksek {money.format(geometry.max)}</span>
-          </div>
-        )}
-      </div>
+              )}
+              <path d={geometry.area} fill={`url(#${gradientId})`} />
+              <path
+                d={geometry.path}
+                fill="none"
+                stroke="var(--color-blue-600)"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+              {hover !== null && hovered && (
+                <>
+                  <line
+                    x1={geometry.x(hover)}
+                    x2={geometry.x(hover)}
+                    y1={0}
+                    y2={H}
+                    stroke="var(--color-gray-400)"
+                    strokeWidth={1}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <circle
+                    cx={geometry.x(hover)}
+                    cy={geometry.y(hovered.c)}
+                    r={4}
+                    fill="var(--color-blue-600)"
+                    stroke="var(--color-white)"
+                    strokeWidth={2}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </>
+              )}
+            </svg>
+          ) : (
+            <p className="py-16 text-center text-sm text-gray-500">Bu aralık için veri yok.</p>
+          )}
+          {hovered && hover !== null && (
+            <div
+              className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-md bg-gray-900 px-2 py-1 text-xs whitespace-nowrap text-white shadow"
+              style={{ left: `${(hover / Math.max(1, points.length - 1)) * 100}%` }}
+            >
+              <span className="font-semibold tabular-nums">{money.format(hovered.c)}</span>
+              <span className="ml-1 opacity-80">{formatPointTime(hovered.t, chart.range)}</span>
+            </div>
+          )}
+          {geometry && (
+            <div className="flex justify-between text-xs text-gray-500 tabular-nums">
+              <span>En düşük {money.format(geometry.min)}</span>
+              <span>En yüksek {money.format(geometry.max)}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200">
