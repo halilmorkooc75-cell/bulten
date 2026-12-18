@@ -13,7 +13,9 @@ import {
   requestPasswordReset,
   requestSignup,
   resetPassword,
+  setCompanyFollow,
 } from "@/lib/members";
+import { getCompany } from "@bulten/config/companies";
 import { passwordProblem } from "@/lib/password-rules";
 import { clientIp, siteUrl } from "@/lib/site/request";
 import { parseKeywords } from "@bulten/config/topics";
@@ -87,7 +89,35 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
     };
   }
   await startMemberSession(result.session.sessionToken, result.session.expiresAt);
-  redirect("/hesabim");
+  redirect(safeReturnPath(formData.get("sonra")) ?? "/hesabim");
+}
+
+/** Girişten sonra dönülecek sayfa: yalnız sitenin kendi yolları ("/sirketler/nvidia"). */
+function safeReturnPath(value: FormDataEntryValue | null): string | null {
+  const path = typeof value === "string" ? value : "";
+  return /^\/(?![/\\])[\w\-/?=&.%]*$/.test(path) ? path : null;
+}
+
+/**
+ * Şirket sayfasındaki "Takip et" düğmesi. Giriş yapılmamışsa girişe, sonra
+ * şirkete geri döner. Aboneliği olmayan kişi ilk takipte açık rıza verir.
+ */
+export async function followCompanyAction(formData: FormData): Promise<void> {
+  const company = getCompany(String(formData.get("slug") ?? ""));
+  if (!company) redirect("/sirketler");
+  const back = safeReturnPath(formData.get("sonra")) ?? `/sirketler/${company.slug}`;
+  const member = await getCurrentMember();
+  if (!member) redirect(`/giris?sonra=${encodeURIComponent(back)}`);
+
+  const follow = formData.get("follow") === "1";
+  const needsConsent = follow && member.status !== "active";
+  if (needsConsent && formData.get("consent") !== "on") {
+    redirect(`${back}${back.includes("?") ? "&" : "?"}takip=onay-gerekli`);
+  }
+  await setCompanyFollow(getDb(), member.id, company.slug, follow, {
+    activate: needsConsent ? { ip: await clientIp() } : undefined,
+  });
+  redirect(`${back}${back.includes("?") ? "&" : "?"}takip=${follow ? "eklendi" : "birakildi"}`);
 }
 
 /** Kayıt: adrese doğrulama bağlantısı gider; tıklanınca hesap açılır. */

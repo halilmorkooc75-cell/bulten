@@ -71,6 +71,13 @@
       "when": 1797575572343,
       "tag": "0009_company_quarterly",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797576045020,
+      "tag": "0010_subscriber_companies",
+      "breakpoints": true
     }
   ]
 }

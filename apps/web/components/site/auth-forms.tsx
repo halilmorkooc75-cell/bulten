@@ -64,10 +64,11 @@ function BotTrap() {
   );
 }
 
-export function LoginForm() {
+export function LoginForm({ returnTo }: { returnTo?: string }) {
   const [state, action] = useActionState<FormState, FormData>(loginAction, {});
   return (
     <form action={action} className="space-y-4">
+      {returnTo && <input type="hidden" name="sonra" value={returnTo} />}
       <Field
         id="giris-email"
         label="E-posta"

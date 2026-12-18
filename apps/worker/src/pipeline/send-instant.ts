@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
-import { matchesFilter } from "@bulten/config/topics";
+import { and, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { findCompaniesInText, getCompany } from "@bulten/config/companies";
+import { hasFilter, matchesFilter, type TopicFilter } from "@bulten/config/topics";
 import { renderInstantAlert, type IssueEmailStory } from "@bulten/email-templates";
 import { schema, type Database } from "@bulten/database";
 import { PermanentSendError, type Mailer, type OutgoingEmail } from "../email/mailer";
@@ -31,7 +32,32 @@ interface CandidateStory {
   card: IssueEmailStory;
   text: string;
   categories: string[];
+  /** Haberde anılan şirketlerin slug'ları. */
+  companies: string[];
   publishedAt: Date;
+}
+
+export interface Subscription extends TopicFilter {
+  frequency: string;
+  companies: string[];
+}
+
+/**
+ * Haber bu aboneye anlık gitmeli mi.
+ * - Takip edilen şirketlerden biri haberde geçiyorsa her zaman gider.
+ * - Anlık abonelikte seçilen konulara uyan haberler de gider.
+ * - Anlık abone hiç konu seçmemişse: şirket takip etmiyorsa her haber,
+ *   ediyorsa yalnız o şirketlerin haberleri ("sadece firmaya özel" takip).
+ * - Haftalık abonede yalnız takip edilen şirketlerin haberleri anlık gelir.
+ */
+export function matchesSubscription(
+  story: Pick<CandidateStory, "text" | "categories" | "companies">,
+  subscription: Subscription,
+): boolean {
+  if (subscription.companies.some((slug) => story.companies.includes(slug))) return true;
+  if (subscription.frequency !== "instant") return false;
+  if (hasFilter(subscription)) return matchesFilter(story, subscription);
+  return subscription.companies.length === 0;
 }
 
 /** Son 24 saatte yayınlanmış, özeti olan haberler; en önemliden başlayarak. */
@@ -83,6 +109,10 @@ async function recentStories(db: Database, siteUrl: string, since: Date) {
     },
     text: `${row.title} ${row.whatHappened} ${row.whyItMatters}`,
     categories: tagRows.filter((t) => t.storyId === row.id).map((t) => t.slug),
+    companies: findCompaniesInText(
+      { title: row.title, body: `${row.whatHappened} ${row.whyItMatters}` },
+      Number.POSITIVE_INFINITY,
+    ).map((company) => company.slug),
     publishedAt: row.publishedAt!,
   }));
 }
@@ -106,13 +136,21 @@ export async function sendInstantAlerts(
       id: subscribers.id,
       email: subscribers.email,
       unsubscribeToken: subscribers.unsubscribeToken,
+      frequency: subscribers.frequency,
       keywords: subscribers.keywords,
       categories: subscribers.categories,
+      companies: subscribers.companies,
       confirmedAt: subscribers.confirmedAt,
       createdAt: subscribers.createdAt,
     })
     .from(subscribers)
-    .where(and(eq(subscribers.status, "active"), eq(subscribers.frequency, "instant")));
+    .where(
+      and(
+        eq(subscribers.status, "active"),
+        // Haftalık aboneler de takip ettikleri şirketlerin haberlerini anlık alır.
+        or(eq(subscribers.frequency, "instant"), sql`cardinality(${subscribers.companies}) > 0`),
+      ),
+    );
   report.subscribers = audience.length;
   if (audience.length === 0) return report;
 
@@ -141,7 +179,7 @@ export async function sendInstantAlerts(
       (story) =>
         story.publishedAt >= since &&
         !sentKeys.has(`${subscriber.id}:${story.id}`) &&
-        matchesFilter(story, subscriber),
+        matchesSubscription(story, subscriber),
     );
     if (matched.length > 0) pending.push({ subscriber, matched });
   }
@@ -160,7 +198,12 @@ export async function sendInstantAlerts(
         const email = await renderInstantAlert({
           siteUrl: options.siteUrl,
           stories: matched.slice(0, MAX_STORIES_PER_EMAIL).map((story) => story.card),
-          topics: [...subscriber.keywords, ...subscriber.categories],
+          topics: [
+            ...subscriber.companies.map((slug) => getCompany(slug)?.name ?? slug),
+            ...(subscriber.frequency === "instant"
+              ? [...subscriber.keywords, ...subscriber.categories]
+              : []),
+          ],
           preferencesUrl: link("/abonelik/tercihler"),
           unsubscribeUrl: link("/abonelik/cik"),
         });

@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getCompany, type Company } from "@bulten/config/companies";
+import { CompanyBadge } from "@/components/site/company-card";
+import { StoryCard } from "@/components/site/story-card";
 import { TopicPicker } from "@/components/site/topic-picker";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
-import { listPublicCategories } from "@/lib/site/stories";
-import { cancelMembershipAction, memberLogout, saveMembershipAction } from "../actions";
+import { listPublicCategories, listStoriesMentioning } from "@/lib/site/stories";
+import {
+  cancelMembershipAction,
+  followCompanyAction,
+  memberLogout,
+  saveMembershipAction,
+} from "../actions";
 
 export const metadata: Metadata = { title: "Hesabım", robots: { index: false } };
 
@@ -31,16 +39,28 @@ const messages: Record<string, { text: string; ok: boolean }> = {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ durum?: string }>;
+  searchParams: Promise<{ durum?: string; takip?: string }>;
 }) {
   const member = await getCurrentMember();
   if (!member) redirect("/giris");
-  const message = messages[(await searchParams).durum ?? ""];
+  const params = await searchParams;
+  const message =
+    messages[params.durum ?? ""] ??
+    (params.takip === "birakildi" ? { text: "Takibi bıraktınız.", ok: true } : undefined);
   const active = member.status === "active";
-  const categories = (await listPublicCategories(getDb())).map(({ slug, name }) => ({
-    slug,
-    name,
-  }));
+  const followed = member.companies
+    .map((slug) => getCompany(slug))
+    .filter((company): company is Company => !!company);
+  const db = getDb();
+  const [allCategories, followedNews] = await Promise.all([
+    listPublicCategories(db),
+    listStoriesMentioning(
+      db,
+      followed.flatMap((company) => company.aliases),
+      8,
+    ),
+  ]);
+  const categories = allCategories.map(({ slug, name }) => ({ slug, name }));
 
   return (
     <div className="space-y-6">
@@ -76,6 +96,7 @@ export default async function AccountPage({
           <TopicPicker
             idPrefix="hesap"
             categories={categories}
+            followsCompanies={followed.length > 0}
             initial={
               active
                 ? {
@@ -102,6 +123,75 @@ export default async function AccountPage({
             {active ? "Kaydet" : "Abone ol"}
           </button>
         </form>
+      </section>
+
+      <section className="space-y-4 rounded-xl p-6 ring-1 ring-gray-200">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 className="font-semibold">Takip ettiğim şirketler</h2>
+          <Link href="/sirketler" className="ml-auto text-sm text-blue-700 hover:underline">
+            Şirket ekle →
+          </Link>
+        </div>
+        {followed.length === 0 ? (
+          <p className="text-sm text-gray-700">
+            Henüz şirket takip etmiyorsunuz.{" "}
+            <Link href="/sirketler" className="text-blue-700 underline">
+              AI şirketleri
+            </Link>{" "}
+            sayfasından bir şirkete girip &quot;Takip et&quot;e basın; o şirketin haberleri
+            e-postanıza anında gelsin.
+          </p>
+        ) : (
+          <>
+            <ul className="flex flex-wrap gap-2">
+              {followed.map((company) => (
+                <li
+                  key={company.slug}
+                  className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 ring-1 ring-gray-200"
+                >
+                  <CompanyBadge company={company} />
+                  <Link
+                    href={`/sirketler/${company.slug}`}
+                    className="text-sm font-medium hover:underline"
+                  >
+                    {company.name}
+                  </Link>
+                  <form action={followCompanyAction}>
+                    <input type="hidden" name="slug" value={company.slug} />
+                    <input type="hidden" name="follow" value="0" />
+                    <input type="hidden" name="sonra" value="/hesabim" />
+                    <button
+                      type="submit"
+                      className="ml-1 text-gray-400 hover:text-red-700"
+                      aria-label={`${company.name} takibini bırak`}
+                      title="Takibi bırak"
+                    >
+                      ✕
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-gray-600">
+              {active
+                ? "Bu şirketlerin yeni haberleri e-postanıza anında gelir (haftalık bülten seçtiyseniz de)."
+                : "Aboneliğiniz kapalı olduğu için şu an e-posta gönderilmiyor. Yukarıdan abone olun."}{" "}
+              Anlık abonelikte hiç konu seçmediyseniz yalnız bu şirketlerin haberleri gelir.
+            </p>
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-gray-700">Bu şirketlerin son haberleri</h3>
+              {followedNews.length === 0 ? (
+                <p className="text-sm text-gray-600">Henüz haber yok.</p>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {followedNews.map((story) => (
+                    <StoryCard key={story.id} story={story} showDate />
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </section>
 
       {active && (

@@ -1,0 +1,1 @@
+ALTER TABLE "subscribers" ADD COLUMN "companies" text[] DEFAULT '{}'::text[] NOT NULL;
