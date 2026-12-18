@@ -105,7 +105,7 @@ export default async function AccountPage({
         </h2>
         <p className="text-sm text-gray-700">
           {active
-            ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir. Hiç e-posta istemiyorsanız sağ üstteki "Aboneliği iptal et" düğmesini kullanın."
+            ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir. Hiç e-posta istemiyorsanız sağ üstteki “Aboneliği iptal et” düğmesini kullanın."
             : "Haftalık bülteni ya da seçtiğiniz konulardaki anlık haberleri e-postanıza gönderelim."}
         </p>
         <form action={saveMembershipAction} className="space-y-4">
