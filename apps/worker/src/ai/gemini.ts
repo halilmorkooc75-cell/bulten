@@ -82,13 +82,39 @@ interface CallResult {
   usage: { inputTokens: number; outputTokens: number };
 }
 
+/** Google'ın geçici yoğunluk hataları (ör. 503 "high demand"); biraz sonra yeniden denenebilir. */
+export class GeminiBusyError extends Error {}
+
+const BUSY_STATUSES = new Set([500, 502, 503, 504]);
+/** Yoğunluk hatasında aynı modelle yeniden denemeden önce beklenecek süreler. */
+const DEFAULT_RETRY_DELAYS_MS = [5_000, 15_000];
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export class GeminiClient {
   constructor(
     private readonly apiKey: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly retryDelaysMs: number[] = DEFAULT_RETRY_DELAYS_MS,
   ) {}
 
+  /** İsteği gönderir; Google yoğunsa birkaç kez bekleyip yeniden dener. */
   async create(body: Record<string, unknown>): Promise<CallResult> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.createOnce(body);
+      } catch (error) {
+        const delay = this.retryDelaysMs[attempt];
+        if (!(error instanceof GeminiBusyError) || delay === undefined) throw error;
+        console.warn(
+          `[gemini] ${String(body.model)} yoğun, ${delay / 1000} sn sonra yeniden denenecek`,
+        );
+        await sleep(delay);
+      }
+    }
+  }
+
+  private async createOnce(body: Record<string, unknown>): Promise<CallResult> {
     const response = await this.fetchImpl(ENDPOINT, {
       method: "POST",
       headers: {
@@ -107,6 +133,11 @@ export class GeminiClient {
     const raw: unknown = await response.json().catch(() => ({}));
     // Hata yanıtı bazen tek elemanlı bir dizi olarak gelir.
     const data = (Array.isArray(raw) ? raw[0] : raw) as InteractionResponse;
+    if (BUSY_STATUSES.has(response.status)) {
+      throw new GeminiBusyError(
+        `Gemini hatası ${response.status}: ${data?.error?.message ?? "bilinmiyor"}`,
+      );
+    }
     if (!response.ok) {
       throw new Error(`Gemini hatası ${response.status}: ${data?.error?.message ?? "bilinmiyor"}`);
     }
@@ -158,11 +189,28 @@ export class GeminiSummarizer implements Summarizer, BatchSummarizer {
   constructor(
     private readonly client: GeminiClient,
     readonly model: string,
+    /** Ana model yoğun olduğunda sırayla denenecek yedek modeller. */
+    private readonly fallbackModels: string[] = [],
   ) {}
 
+  /** Ana model yoğunsa (503 vb.) aynı isteği yedek modellerle dener. */
+  private async call(body: Record<string, unknown>): Promise<CallResult> {
+    const models = [...new Set([this.model, ...this.fallbackModels])];
+    let lastError: unknown;
+    for (const model of models) {
+      try {
+        return await this.client.create({ ...body, model });
+      } catch (error) {
+        if (!(error instanceof GeminiBusyError)) throw error;
+        lastError = error;
+        console.warn(`[gemini] ${model} şu an yoğun; varsa yedek modele geçiliyor`);
+      }
+    }
+    throw lastError;
+  }
+
   async summarize(input: SummaryInput): Promise<SummaryResult> {
-    const result = await this.client.create({
-      model: this.model,
+    const result = await this.call({
       system_instruction: SYSTEM_PROMPT,
       input: buildUserPrompt(input),
       generation_config: { max_output_tokens: 4000 },
@@ -180,8 +228,7 @@ export class GeminiSummarizer implements Summarizer, BatchSummarizer {
     const stories = inputs.map(
       (input, index) => `<hikaye no="${index + 1}">\n${buildUserPrompt(input)}\n</hikaye>`,
     );
-    const result = await this.client.create({
-      model: this.model,
+    const result = await this.call({
       system_instruction: `${SYSTEM_PROMPT}\n\n${BATCH_INSTRUCTIONS}`,
       input: stories.join("\n\n"),
       generation_config: { max_output_tokens: Math.min(2500 * inputs.length, 60_000) },

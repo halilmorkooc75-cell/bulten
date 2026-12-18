@@ -24,7 +24,7 @@ export function createAiProvider(env: {
 }): AiProvider | null {
   if (env.GEMINI_API_KEY) {
     const client = new GeminiClient(env.GEMINI_API_KEY);
-    const summarizer = new GeminiSummarizer(client, env.GEMINI_MODEL);
+    const summarizer = new GeminiSummarizer(client, env.GEMINI_MODEL, [env.GEMINI_INTRO_MODEL]);
     return {
       name: "Gemini",
       summaryModel: env.GEMINI_MODEL,

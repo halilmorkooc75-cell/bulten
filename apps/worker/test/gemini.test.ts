@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { GeminiClient, GeminiIntroWriter, GeminiSummarizer } from "../src/ai/gemini";
+import {
+  GeminiBusyError,
+  GeminiClient,
+  GeminiIntroWriter,
+  GeminiSummarizer,
+} from "../src/ai/gemini";
 import { costUsd } from "../src/ai/pricing";
 import { RateLimitedError, SummaryRejectedError } from "../src/ai/types";
 
@@ -92,6 +97,35 @@ describe("GeminiSummarizer", () => {
       "gemini-3.5-flash-lite",
     );
     await expect(summarizer.summarize(input("A"))).rejects.toBeInstanceOf(RateLimitedError);
+  });
+
+  it("retries a busy (503) model and then falls back to the backup model", async () => {
+    const busy = () =>
+      new Response(JSON.stringify({ error: { message: "high demand" } }), { status: 503 });
+    const ok = () =>
+      new Response(JSON.stringify(interaction(JSON.stringify(card))), { status: 200 });
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(async () => busy())
+      .mockImplementationOnce(async () => busy())
+      .mockImplementationOnce(async () => ok());
+    const summarizer = new GeminiSummarizer(new GeminiClient("key", fetch, [0]), "lite", ["flash"]);
+
+    const result = await summarizer.summarize(input("A"));
+
+    expect(result.output.title).toBe("Örnek model duyuruldu");
+    const models = fetch.mock.calls.map((call) => JSON.parse(call[1].body).model);
+    expect(models).toEqual(["lite", "lite", "flash"]);
+  });
+
+  it("gives up with a busy error when every model is busy", async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: { message: "high demand" } }), { status: 503 }),
+    );
+    const summarizer = new GeminiSummarizer(new GeminiClient("key", fetch, []), "lite", ["flash"]);
+    await expect(summarizer.summarize(input("A"))).rejects.toBeInstanceOf(GeminiBusyError);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("reads the error message from an array-shaped error body", async () => {
