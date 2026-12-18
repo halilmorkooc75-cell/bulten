@@ -28,7 +28,10 @@ const messages: Record<string, { text: string; ok: boolean }> = {
     ok: true,
   },
   kaydedildi: { text: "Tercihleriniz kaydedildi.", ok: true },
-  ayrildi: { text: "Abonelikten çıktınız. Artık e-posta göndermeyeceğiz.", ok: true },
+  ayrildi: {
+    text: "Aboneliğiniz iptal edildi; artık size hiç e-posta göndermeyeceğiz. Fikrinizi değiştirirseniz aşağıdan yeniden abone olabilirsiniz.",
+    ok: true,
+  },
   "onay-gerekli": {
     text: "Devam etmek için aydınlatma metnini okuduğunuzu onaylayın.",
     ok: false,
@@ -89,7 +92,7 @@ export default async function AccountPage({
         </h2>
         <p className="text-sm text-gray-700">
           {active
-            ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir."
+            ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir. Hiç e-posta istemiyorsanız sayfanın altından aboneliği iptal edebilirsiniz."
             : "Haftalık bülteni ya da seçtiğiniz konulardaki anlık haberleri e-postanıza gönderelim."}
         </p>
         <form action={saveMembershipAction} className="space-y-4">
@@ -195,13 +198,33 @@ export default async function AccountPage({
       </section>
 
       {active && (
-        <form action={cancelMembershipAction} className="text-sm text-gray-600">
-          Hiç e-posta almak istemiyorsanız{" "}
-          <button type="submit" className="underline hover:text-gray-900">
-            abonelikten çıkın
-          </button>
-          .
-        </form>
+        <section id="iptal" className="space-y-3 rounded-xl p-6 ring-1 ring-red-200">
+          <h2 className="font-semibold">Aboneliği iptal et</h2>
+          <p className="text-sm text-gray-700">
+            İptal ederseniz haftalık bülten, anlık haber ve şirket takibi e-postalarının hepsi
+            durur. Takip ettiğiniz şirketler ve konularınız hesabınızda kalır; istediğiniz zaman bu
+            sayfadan yeniden abone olabilirsiniz.
+          </p>
+          <details className="group">
+            <summary className="inline-block cursor-pointer list-none rounded-md px-4 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-300 hover:bg-red-50 group-open:hidden">
+              Aboneliği iptal et
+            </summary>
+            <form
+              action={cancelMembershipAction}
+              className="flex flex-wrap items-center gap-3 rounded-md bg-red-50 p-3"
+            >
+              <span className="text-sm text-red-900">
+                Emin misiniz? Hiç e-posta almayacaksınız.
+              </span>
+              <button
+                type="submit"
+                className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
+              >
+                Evet, aboneliği iptal et
+              </button>
+            </form>
+          </details>
+        </section>
       )}
     </div>
   );
