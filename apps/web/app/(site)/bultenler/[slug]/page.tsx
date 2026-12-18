@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { formatLongDate } from "@/components/site/format";
 import { StoryCard } from "@/components/site/story-card";
-import { SubscribeForm } from "@/components/site/subscribe-form";
+import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { getSentIssue } from "@/lib/site/stories";
 
@@ -35,12 +35,7 @@ export default async function IssuePage({ params }: Params) {
           <StoryCard key={item.storyId} story={item.story} showDate />
         ))}
       </div>
-      <section className="rounded-xl bg-gray-50 p-6 ring-1 ring-gray-200">
-        <h2 className="font-semibold">Sonraki sayı e-postanıza gelsin</h2>
-        <div className="mt-3">
-          <SubscribeForm source="bulten" />
-        </div>
-      </section>
+      <SubscribeSection title="Sonraki sayı e-postanıza gelsin" source="bulten" />
       <Link href="/bultenler" className="inline-block text-sm text-gray-600 hover:underline">
         ← Bülten arşivi
       </Link>

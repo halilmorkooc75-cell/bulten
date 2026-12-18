@@ -8,7 +8,7 @@ import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { ReportStory } from "@/components/site/report-story";
 import { CategoryPills } from "@/components/site/story-card";
-import { SubscribeForm } from "@/components/site/subscribe-form";
+import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
 import { getPublicStory } from "@/lib/site/stories";
@@ -114,12 +114,7 @@ export default async function StoryPage({ params }: Params) {
         </p>
         <ReportStory storyId={story.id} />
       </section>
-      <section className="rounded-xl bg-gray-50 p-6 ring-1 ring-gray-200">
-        <h2 className="font-semibold">Haftanın özeti e-postanıza gelsin</h2>
-        <div className="mt-3">
-          <SubscribeForm source="haber" />
-        </div>
-      </section>
+      <SubscribeSection title="Haftanın özeti e-postanıza gelsin" source="haber" />
       <Link href="/" className="inline-block text-sm text-gray-600 hover:underline">
         ← Tüm haberler
       </Link>

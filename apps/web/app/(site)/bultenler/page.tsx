@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { formatLongDate } from "@/components/site/format";
-import { SubscribeForm } from "@/components/site/subscribe-form";
+import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getDb } from "@/lib/db";
 import { listSentIssues } from "@/lib/site/stories";
 
@@ -38,12 +38,7 @@ export default async function ArchivePage() {
           ))}
         </ul>
       )}
-      <section className="rounded-xl bg-gray-50 p-6 ring-1 ring-gray-200">
-        <h2 className="font-semibold">Her hafta e-postanıza gelsin</h2>
-        <div className="mt-3">
-          <SubscribeForm source="arsiv" />
-        </div>
-      </section>
+      <SubscribeSection title="Her hafta e-postanıza gelsin" source="arsiv" />
     </div>
   );
 }

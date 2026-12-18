@@ -4,24 +4,15 @@ import { subscriptionsOpen } from "@/lib/mail";
 
 /**
  * Sayfalardaki abonelik kutusu. Abonelik yalnız giriş yapmış kişilere açık:
- * giriş yapılmadıysa kayıt/giriş düğmeleri, yapıldıysa abonelik durumu görünür.
- * Durum sunucudan okunduğu için sayfa yenilense de kaybolmaz.
+ * giriş yapılmadıysa kayıt/giriş düğmeleri, giriş yapılıp abone olunmadıysa yönlendirme görünür.
+ * Abone olanlara hiçbir şey göstermez (durum başlıktaki rozette).
  */
 export async function SubscribeForm(_props: { source?: string }) {
   const member = await getCurrentMember();
 
-  if (member?.status === "active") {
-    return (
-      <p role="status" className="rounded-md bg-green-50 p-4 text-sm text-green-900">
-        Abonesiniz:{" "}
-        {member.frequency === "instant" ? "seçtiğiniz anlık haberler" : "haftalık bülten"}{" "}
-        {member.email} adresine geliyor.{" "}
-        <Link href="/hesabim" className="font-semibold underline">
-          Tercihleri değiştir
-        </Link>
-      </p>
-    );
-  }
+  // Abone olan kişi için durum artık sayfa başlığında, "Hesabım" düğmesinin yanında
+  // küçük bir "Abonesiniz" rozeti olarak duruyor; sayfalarda yer kaplamasın.
+  if (member?.status === "active") return null;
 
   if (member) {
     return (
@@ -63,5 +54,19 @@ export async function SubscribeForm(_props: { source?: string }) {
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Başlıklı abonelik kutusu; abone olan kişiye hiç görünmez. */
+export async function SubscribeSection({ title, source }: { title: string; source?: string }) {
+  const member = await getCurrentMember();
+  if (member?.status === "active") return null;
+  return (
+    <section className="rounded-xl bg-gray-50 p-6 ring-1 ring-gray-200">
+      <h2 className="font-semibold">{title}</h2>
+      <div className="mt-3">
+        <SubscribeForm source={source} />
+      </div>
+    </section>
   );
 }
