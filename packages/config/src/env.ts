@@ -35,7 +35,7 @@ const fields = {
   GEMINI_INTRO_MODEL: z.string().min(1).default("gemini-3.8-flash"),
   /**
    * Şirket sayfasındaki "Yapay zekâya sor" kutusu için Gemini modelleri, virgülle
-   * ayrılmış (ilki yoğunsa sıradaki denenir). Güncel bilgi GDELT haber aramasından gelir:
+   * ayrılmış (ilki yoğunsa sıradaki denenir). Güncel bilgi Hacker News + Vikipedi aramasından gelir:
    * Gemini'nin Google Arama aracı ücretsiz katmanda kapalı, 2.5 modelleri yeni hesaplara kapalı.
    */
   GEMINI_SEARCH_MODELS: z.string().min(1).default("gemini-3.5-flash-lite,gemini-3.8-flash"),

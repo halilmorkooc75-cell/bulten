@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getCompany } from "@bulten/config/companies";
 import {
   buildAskPrompt,
-  buildNewsQuery,
+  buildNewsQueries,
   extractText,
   normalizeQuestion,
   parseNewsResults,
@@ -20,29 +20,36 @@ describe("şirket sayfası: yapay zekâya sor", () => {
     expect(normalizeQuestion(42)).toBeNull();
   });
 
-  it("haber sorgusu şirket adını tırnakla ekler, kısa ve tekrar eden kelimeleri atar", () => {
-    expect(buildNewsQuery(nvidia, '{"keywords": "lawsuit NVIDIA antitrust ai"}')).toBe(
-      '"NVIDIA" lawsuit antitrust',
-    );
-    expect(buildNewsQuery(nvidia, "bozuk")).toBe('"NVIDIA"');
+  it("haber sorguları şirket adıyla başlar, gittikçe genişler", () => {
+    expect(buildNewsQueries(nvidia, '{"keywords": "lawsuit NVIDIA antitrust ai"}')).toEqual([
+      "NVIDIA lawsuit antitrust",
+      "NVIDIA lawsuit",
+      "NVIDIA",
+    ]);
+    expect(buildNewsQueries(nvidia, "bozuk")).toEqual(["NVIDIA"]);
   });
 
-  it("GDELT sonuçlarını ayrıştırır, tekrarları ve bozuk bağlantıları atar", () => {
+  it("Hacker News sonuçlarını ayrıştırır, tekrarları ve bağlantısızları atar", () => {
     const news = parseNewsResults({
-      articles: [
+      hits: [
         {
-          url: "http://a.example/1",
+          url: "http://www.a.example/1",
           title: "Nvidia  sued",
-          domain: "a.example",
-          seendate: "20261216T211500Z",
+          created_at: "2026-12-16T21:15:00Z",
         },
-        { url: "https://b.example/2", title: "nvidia sued", domain: "b.example" },
+        { url: "https://b.example/2", title: "nvidia sued" },
+        { url: null, title: "Ask HN: bağlantısız" },
         { url: "javascript:alert(1)", title: "kötü" },
-        { url: "https://c.example/3", title: "Probe opened", domain: "c.example" },
+        { url: "https://c.example/3", title: "Probe opened" },
       ],
     });
     expect(news).toEqual([
-      { title: "Nvidia sued", url: "https://a.example/1", domain: "a.example", date: "2026-12-16" },
+      {
+        title: "Nvidia sued",
+        url: "https://www.a.example/1",
+        domain: "a.example",
+        date: "2026-12-16",
+      },
       { title: "Probe opened", url: "https://c.example/3", domain: "c.example", date: undefined },
     ]);
     expect(parseNewsResults("hata metni")).toEqual([]);

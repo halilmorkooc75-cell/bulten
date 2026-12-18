@@ -56,7 +56,7 @@ function AnswerText({ text }: { text: string }) {
 /**
  * Şirket sayfasındaki arama kutusu. "Haberlerde ara" sitedeki haberleri
  * (sayfa yeniden yüklenerek) listeler; "Yapay zekâya sor" soruyu internet
- * haberleriyle (GDELT) yapay zekâya gönderir ve yanıtı kaynaklarıyla gösterir.
+ * haberleriyle (Hacker News, Vikipedi) yapay zekâya gönderir ve yanıtı kaynaklarıyla gösterir.
  */
 export function CompanySearch({
   slug,

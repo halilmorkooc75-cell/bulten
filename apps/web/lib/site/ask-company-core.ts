@@ -67,8 +67,11 @@ export function buildKeywordPrompt(company: Company, question: string) {
   };
 }
 
-/** Modelin anahtar kelime yanıtını GDELT sorgusuna çevirir: "Şirket" kelime1 kelime2. */
-export function buildNewsQuery(company: Company, modelText: string | null): string {
+/**
+ * Modelin anahtar kelime yanıtından arama sorguları üretir: önce şirket adı +
+ * tüm kelimeler, sonra (sonuç azsa) şirket adı + ilk kelime, en son yalnız şirket adı.
+ */
+export function buildNewsQueries(company: Company, modelText: string | null): string[] {
   let keywords = "";
   try {
     const parsed = JSON.parse((modelText ?? "").replace(/^```(?:json)?\s*|\s*```$/g, "")) as {
@@ -78,36 +81,38 @@ export function buildNewsQuery(company: Company, modelText: string | null): stri
   } catch {
     // Anahtar kelime yoksa yalnız şirket adıyla aranır.
   }
+  const name = company.name.toLowerCase();
   const words = keywords
     .normalize("NFKD")
     .replace(/[^A-Za-z0-9 ]+/g, " ")
     .split(/\s+/)
-    // GDELT 3 harften kısa kelimeleri kabul etmiyor.
-    .filter((w) => w.length >= 3 && !company.name.toLowerCase().includes(w.toLowerCase()))
+    .filter((w) => w.length >= 3 && !name.includes(w.toLowerCase()))
     .slice(0, 4);
-  const name = company.name.replace(/"/g, "");
-  return [`"${name}"`, ...words].join(" ");
+  const queries = [[company.name, ...words].join(" ")];
+  if (words.length > 1) queries.push(`${company.name} ${words[0]}`);
+  if (words.length > 0) queries.push(company.name);
+  return queries;
 }
 
-/** GDELT DOC API (ücretsiz, anahtarsız) artlist yanıtını haber listesine çevirir. */
-export function parseNewsResults(data: unknown, limit = 8): AskSource[] {
-  const articles = (data as { articles?: unknown })?.articles;
-  if (!Array.isArray(articles)) return [];
+/** Hacker News (Algolia) arama yanıtını haber listesine çevirir; bağlantısız gönderiler atlanır. */
+export function parseNewsResults(data: unknown, limit = 6): AskSource[] {
+  const hits = (data as { hits?: unknown })?.hits;
+  if (!Array.isArray(hits)) return [];
   const seen = new Set<string>();
   const out: AskSource[] = [];
-  for (const raw of articles as Record<string, unknown>[]) {
+  for (const raw of hits as Record<string, unknown>[]) {
     const url = typeof raw.url === "string" ? raw.url : "";
     const title = typeof raw.title === "string" ? raw.title.replace(/\s+/g, " ").trim() : "";
     if (!/^https?:\/\//.test(url) || !title) continue;
     const key = title.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const d = typeof raw.seendate === "string" ? /^(\d{4})(\d{2})(\d{2})/.exec(raw.seendate) : null;
+    const date = typeof raw.created_at === "string" ? raw.created_at.slice(0, 10) : undefined;
     out.push({
       title,
       url: url.replace(/^http:\/\//, "https://"),
-      domain: typeof raw.domain === "string" ? raw.domain : new URL(url).hostname,
-      date: d ? `${d[1]}-${d[2]}-${d[3]}` : undefined,
+      domain: new URL(url).hostname.replace(/^www\./, ""),
+      date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined,
     });
     if (out.length >= limit) break;
   }
