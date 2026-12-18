@@ -84,6 +84,8 @@ interface CallResult {
 
 /** Google'ın geçici yoğunluk hataları (ör. 503 "high demand"); biraz sonra yeniden denenebilir. */
 export class GeminiBusyError extends Error {}
+/** Yanıt süre sınırında gelmedi; aynı modeli beklemek yerine yedek modele geçilir. */
+export class GeminiTimeoutError extends GeminiBusyError {}
 
 const BUSY_STATUSES = new Set([500, 502, 503, 504]);
 /** Yoğunluk hatasında aynı modelle yeniden denemeden önce beklenecek süreler. */
@@ -96,6 +98,7 @@ export class GeminiClient {
     private readonly apiKey: string,
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly retryDelaysMs: number[] = DEFAULT_RETRY_DELAYS_MS,
+    private readonly timeoutMs = 120_000,
   ) {}
 
   /** İsteği gönderir; Google yoğunsa birkaç kez bekleyip yeniden dener. */
@@ -105,7 +108,8 @@ export class GeminiClient {
         return await this.createOnce(body);
       } catch (error) {
         const delay = this.retryDelaysMs[attempt];
-        if (!(error instanceof GeminiBusyError) || delay === undefined) throw error;
+        if (!(error instanceof GeminiBusyError) || error instanceof GeminiTimeoutError) throw error;
+        if (delay === undefined) throw error;
         console.warn(
           `[gemini] ${String(body.model)} yoğun, ${delay / 1000} sn sonra yeniden denenecek`,
         );
@@ -115,17 +119,26 @@ export class GeminiClient {
   }
 
   private async createOnce(body: Record<string, unknown>): Promise<CallResult> {
-    const response = await this.fetchImpl(ENDPOINT, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-goog-api-key": this.apiKey,
-        "api-revision": API_REVISION,
-      },
-      // Konuşma geçmişi gerekmiyor; Google tarafında saklanmasın.
-      body: JSON.stringify({ ...body, store: false }),
-      signal: AbortSignal.timeout(120_000),
-    });
+    let response: Response;
+    try {
+      response = await this.fetchImpl(ENDPOINT, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": this.apiKey,
+          "api-revision": API_REVISION,
+        },
+        // Konuşma geçmişi gerekmiyor; Google tarafında saklanmasın.
+        body: JSON.stringify({ ...body, store: false }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (error) {
+      const name = (error as Error).name;
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new GeminiTimeoutError(`Gemini ${this.timeoutMs / 1000} sn içinde yanıt vermedi`);
+      }
+      throw error;
+    }
 
     if (response.status === 429) {
       throw new RateLimitedError("Gemini hız/kota sınırı doldu (429)");

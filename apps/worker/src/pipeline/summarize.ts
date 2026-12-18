@@ -35,10 +35,16 @@ type Prepared =
   { status: "ready"; input: SummaryInput } | { status: "skipped"; reason: "not_found" | "not_new" };
 
 /** Hikâyenin özetlenebilir olduğunu doğrular ve modele gidecek kaynakları toplar. */
-async function prepareStory(db: Database, storyId: string): Promise<Prepared> {
+export async function prepareStory(
+  db: Database,
+  storyId: string,
+  options: { allowPublished?: boolean } = {},
+): Promise<Prepared> {
   const story = await db.query.stories.findFirst({ where: eq(stories.id, storyId) });
   if (!story) return { status: "skipped", reason: "not_found" };
-  if (story.status !== "new") return { status: "skipped", reason: "not_new" };
+  if (story.status !== "new" && !options.allowPublished) {
+    return { status: "skipped", reason: "not_new" };
+  }
 
   const items = await db
     .select({
@@ -57,12 +63,14 @@ async function prepareStory(db: Database, storyId: string): Promise<Prepared> {
 }
 
 /** Model çıktısını kaydeder: kullanım, özet, kategoriler, durum ve puan. */
-async function saveSummary(
+export async function saveSummary(
   db: Database,
   storyId: string,
   result: SummaryResult,
   now: Date,
   autoPublish: boolean,
+  /** Yayındaki geçici kartı güncellerken durum ve yayın zamanı değişmez. */
+  options: { keepStatus?: boolean } = {},
 ): Promise<SummarizeOutcome> {
   const cost = costUsd(result.model, result.usage.inputTokens, result.usage.outputTokens);
 
@@ -106,13 +114,15 @@ async function saveSummary(
     await tx
       .update(stories)
       .set(
-        autoPublish
-          ? {
-              status: "approved",
-              llmImportance: result.output.importance,
-              publishedAt: sql`coalesce(${stories.publishedAt}, ${now.toISOString()}::timestamptz)`,
-            }
-          : { status: "summarized", llmImportance: result.output.importance },
+        options.keepStatus
+          ? { llmImportance: result.output.importance }
+          : autoPublish
+            ? {
+                status: "approved",
+                llmImportance: result.output.importance,
+                publishedAt: sql`coalesce(${stories.publishedAt}, ${now.toISOString()}::timestamptz)`,
+              }
+            : { status: "summarized", llmImportance: result.output.importance },
       )
       .where(eq(stories.id, storyId));
   });
