@@ -29,7 +29,8 @@ describe("e-posta şablonları", () => {
     });
     expect(email.subject).toBe("Haftanın özeti · Bülten");
     expect(email.html).toContain("Açık model &lt;yayında&gt;");
-    expect(email.html).toContain("Kaynak: <!-- -->example.com");
+    expect(email.html).toContain("<strong>Kaynak:</strong>");
+    expect(email.html).toContain(">example.com<!-- --> <!-- -->→</a>");
     expect(email.text).toContain("Ne oldu?");
     expect(email.text).toContain("İkinci paragraf.");
     expect(email.text).toContain("Haftanın özeti");
@@ -61,6 +62,7 @@ describe("e-posta şablonları", () => {
       whyItMatters: "Önemli.",
       url: `https://ornek.com/haber/claude-${n}`,
       sourceUrl: "https://example.com/a",
+      sourceName: "TechCrunch AI",
     });
     const email = await renderInstantAlert({
       siteUrl: "https://ornek.com",
@@ -72,6 +74,7 @@ describe("e-posta şablonları", () => {
     expect(email.subject).toBe("Claude haberi 1 (+1 haber) · Bülten");
     expect(email.text).toContain("2 yeni haber");
     expect(email.text).toContain("konular: chatgpt, claude");
+    expect(email.text).toContain("Kaynak: TechCrunch AI (example.com)");
     expect(email.html).toContain('href="https://ornek.com/abonelik/tercihler?token=t"');
     expect(email.html).toContain('href="https://ornek.com/abonelik/cik?token=t"');
   });

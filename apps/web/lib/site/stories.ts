@@ -31,6 +31,13 @@ function inCategory(db: Database, slug: string): SQL {
 const cardRelations = {
   summaries: { where: eq(storySummaries.lang, "tr") },
   storyTags: { with: { tag: true } },
+  // Kartta "Kaynak: ..." satırı için ana linkin hangi kaynaktan geldiği.
+  rawItems: {
+    columns: { id: true, url: true },
+    with: { source: { columns: { name: true, type: true } } },
+    orderBy: desc(rawItems.publishedAt),
+    limit: 5,
+  },
 } as const;
 
 export type FeedStory = Awaited<ReturnType<typeof listFeed>>["stories"][number];

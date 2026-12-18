@@ -6,6 +6,7 @@ import { renderInstantAlert, type IssueEmailStory } from "@bulten/email-template
 import { schema, type Database } from "@bulten/database";
 import { PermanentSendError, type Mailer, type OutgoingEmail } from "../email/mailer";
 import { BATCH_SIZE } from "./send-issue";
+import { primarySourceNames } from "./source-names";
 
 const { instantDeliveries, stories, storySummaries, storyTags, subscribers, tags } = schema;
 
@@ -98,6 +99,8 @@ async function recentStories(db: Database, siteUrl: string, since: Date) {
       ),
     );
 
+  const sourceNames = await primarySourceNames(db, rows);
+
   return rows.map((row): CandidateStory => ({
     id: row.id,
     card: {
@@ -106,6 +109,7 @@ async function recentStories(db: Database, siteUrl: string, since: Date) {
       whyItMatters: row.whyItMatters,
       url: new URL(`/haber/${row.slug}`, siteUrl).toString(),
       sourceUrl: row.primaryUrl,
+      sourceName: sourceNames.get(row.id),
     },
     text: `${row.title} ${row.whatHappened} ${row.whyItMatters}`,
     categories: tagRows.filter((t) => t.storyId === row.id).map((t) => t.slug),

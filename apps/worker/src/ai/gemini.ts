@@ -184,7 +184,7 @@ export class GeminiSummarizer implements Summarizer, BatchSummarizer {
       model: this.model,
       system_instruction: `${SYSTEM_PROMPT}\n\n${BATCH_INSTRUCTIONS}`,
       input: stories.join("\n\n"),
-      generation_config: { max_output_tokens: Math.min(1200 * inputs.length, 32_000) },
+      generation_config: { max_output_tokens: Math.min(2500 * inputs.length, 60_000) },
       response_format: { type: "text", mime_type: "application/json", schema: BATCH_JSON_SCHEMA },
     });
 
