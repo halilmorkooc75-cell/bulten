@@ -47,7 +47,7 @@ const MAX_CHUNK = 220;
 export function speechChunks(sections: string[], max = MAX_CHUNK): string[] {
   const chunks: string[] = [];
   for (const section of sections) {
-    const sentences = section.match(/[^.!?…]+[.!?…]*["'”’)]*\s*/g) ?? [section];
+    const sentences = section.split(/(?<=[.!?…])\s+(?![a-zçğıöşü])/u);
     let current = "";
     for (const raw of sentences) {
       for (const piece of splitLong(raw.trim(), max)) {
@@ -138,7 +138,8 @@ export function pickTurkishVoice<V extends VoiceLike>(voices: readonly V[]): V |
   const name = (v: V) => v.name.toLocaleLowerCase("tr");
   const has = (v: V, list: string[]) =>
     list.some((n) => name(v).includes(n) && !(n === "male" && name(v).includes("female")));
-  const score = (v: V) => (has(v, FEMALE_VOICES) ? 0 : has(v, MALE_VOICES) ? 2 : 1);
+  const score = (v: V) =>
+    (has(v, FEMALE_VOICES) ? 0 : has(v, MALE_VOICES) ? 10 : 4) - quality(v.name);
   return [...turkish].sort((a, b) => score(a) - score(b))[0];
 }
 
@@ -148,12 +149,50 @@ export function cleanSelection(text: string): string {
 }
 
 export function pickEnglishVoice<V extends VoiceLike>(voices: readonly V[]) {
-  const list = voices.filter((v) => /^en([-_]|$)/i.test(v.lang));
+  const list = voices
+    .filter((v) => /^en([-_]|$)/i.test(v.lang))
+    .sort((a, b) => quality(b.name) - quality(a.name));
   return (
     list.find((v) =>
-      /female|samantha|zira|aria|jenny|susan|hazel|victoria|karen|serena|ava|google us english/i.test(
+      /female|sonia|libby|michelle|emma|samantha|zira|aria|jenny|susan|hazel|victoria|karen|serena|ava|google us english/i.test(
         v.name,
       ),
     ) ?? list[0]
   );
+}
+
+function quality(name: string) {
+  if (/natural|neural|premium/i.test(name)) return 3;
+  if (/enhanced|geliştirilmiş|yüksek kaliteli/i.test(name)) return 2;
+  return 0;
+}
+
+const terms: Record<string, string> = {
+  OpenAI: "Opın Ey Ay",
+  ChatGPT: "Çet Ci Pi Ti",
+  GPT: "Ci Pi Ti",
+  Gemini: "Ceminay",
+  Claude: "Klod",
+  NVIDIA: "Envidya",
+  Google: "Gugıl",
+  Microsoft: "Maykrosoft",
+  AI: "Ey Ay",
+  GPU: "Ci Pi Yu",
+  API: "Ey Pi Ay",
+  LLM: "El El Em",
+};
+export function narration(text: string, en: boolean) {
+  const cleanText = text;
+  if (en) return cleanText.replace(/\bGPT-(?=\d)/g, "G P T ");
+  return cleanText
+    .replace(
+      /\b(ChatGPT|GPT)[- ](\d+)(?:\.(\d+))?/g,
+      (_, name: string, major: string, minor?: string) =>
+        terms[name] + " " + major + (minor ? " nokta " + minor : ""),
+    )
+    .replace(
+      /(?<![\p{L}\d])(OpenAI|ChatGPT|GPT|Gemini|Claude|NVIDIA|Google|Microsoft|AI|GPU|API|LLM)(?![\p{L}\d])/gu,
+      (word) => terms[word] ?? word,
+    )
+    .replace(/%(\d+(?:[,.]\d+)?)/g, "yüzde $1");
 }

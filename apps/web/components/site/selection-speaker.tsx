@@ -1,7 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { stopSpeech, speechSupported } from "@/lib/site/speech-player";
+import {
+  chooseVoice,
+  savedVoice,
+  voiceKey,
+  stopSpeech,
+  speechSupported,
+} from "@/lib/site/speech-player";
 import { useEffect, useState } from "react";
 import { cleanSelection } from "@/lib/site/speech";
 import { speakSections, toggleSpeech } from "@/lib/site/speech-player";
@@ -108,9 +114,44 @@ export function SelectionSpeaker() {
             {state.status === "playing" ? "❚❚ Duraklat" : "▶ Devam et"}
           </button>
           <StopButton />
+          <VoicePicker key={en ? "en" : "tr"} lang={en ? "en" : "tr"} />
           <RateButton rate={state.rate} />
         </div>
       )}
     </>
+  );
+}
+
+function VoicePicker({ lang }: { lang: string }) {
+  const [key, setKey] = useState(() => savedVoice(lang));
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    const synth = window.speechSynthesis;
+    const update = () =>
+      setVoices(synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)));
+    update();
+    synth.addEventListener("voiceschanged", update);
+    return () => synth.removeEventListener("voiceschanged", update);
+  }, [lang]);
+  const en = lang === "en";
+  return (
+    <label translate="no" className="flex items-center gap-1 px-2 text-xs font-semibold">
+      {en ? "Voice" : "Ses"}
+      <select
+        className="max-w-44 rounded-md border border-gray-300 bg-white p-1 text-gray-800"
+        value={key}
+        onChange={(e) => {
+          setKey(e.target.value);
+          chooseVoice(lang, e.target.value);
+        }}
+      >
+        <option value="">{en ? "Automatic" : "Otomatik"}</option>
+        {voices.map((v, i) => (
+          <option key={i} value={voiceKey(v)}>
+            {v.name} · {v.lang}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

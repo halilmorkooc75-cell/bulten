@@ -5,6 +5,7 @@ import { english } from "./english";
  * okunur. Hangi düğmenin okuttuğu `owner` ile izlenir; hız tüm düğmelerde ortaktır.
  */
 import {
+  narration,
   pickEnglishVoice,
   pickTurkishVoice,
   remainingChunks,
@@ -15,7 +16,7 @@ import {
 export type SpeechStatus = "idle" | "playing" | "paused";
 export type SpeechState = { owner: string | null; status: SpeechStatus; rate: number };
 
-export const RATES = [1, 1.25, 1.5, 0.75] as const;
+export const RATES = [1, 1.1, 1.25, 1.5, 0.75, 0.9, 0.95] as const;
 const RATE_KEY = "bulten:speech-rate";
 
 const IDLE: SpeechState = { owner: null, status: "idle", rate: 1 };
@@ -55,7 +56,35 @@ export function subscribeSpeech(listener: () => void): () => void {
 export const getSpeechState = () => state;
 export const getServerSpeechState = () => IDLE;
 
+const choices = new Map<string, string>();
+export function voiceKey(v: SpeechSynthesisVoice) {
+  return v.voiceURI || v.name;
+}
+export function savedVoice(lang: string) {
+  try {
+    return choices.get(lang) ?? localStorage.getItem("bulten:voice:" + lang) ?? "";
+  } catch {
+    return choices.get(lang) ?? "";
+  }
+}
+export function chooseVoice(lang: string, key: string) {
+  choices.set(lang, key);
+  try {
+    localStorage.setItem("bulten:voice:" + lang, key);
+  } catch {
+    /* Session only */
+  }
+  if (state.owner && state.status !== "idle") play(state.owner, remainingChunks(queue, position));
+}
 function preferredVoice(): SpeechSynthesisVoice | undefined {
+  const lang = document.documentElement.lang;
+  const chosen = savedVoice(lang);
+  const match =
+    chosen &&
+    window.speechSynthesis
+      .getVoices()
+      .find((v) => v.lang.toLowerCase().startsWith(lang) && voiceKey(v) === chosen);
+  if (match) return match;
   return (document.documentElement.lang === "en" ? pickEnglishVoice : pickTurkishVoice)(
     window.speechSynthesis.getVoices(),
   );
@@ -110,7 +139,7 @@ export function speakSections(owner: string, sections: string[], displayed = fal
       sections.map((section) => english(section.replace(/^(Ne oldu\?|Neden önemli\?)\s+/, ""))),
     )
       .then((parts) => {
-        if (id === runId) play(owner, speechChunks(parts));
+        if (id === runId) play(owner, speechChunks(parts.map((t) => narration(t, true))));
       })
       .catch(() => {
         if (id === runId) {
@@ -120,7 +149,10 @@ export function speakSections(owner: string, sections: string[], displayed = fal
       });
     return;
   }
-  play(owner, speechChunks(sections));
+  play(
+    owner,
+    speechChunks(sections.map((t) => narration(t, document.documentElement.lang === "en"))),
+  );
 }
 
 /** Aynı düğmeye basılınca: okuyorsa duraklat, duraklatılmışsa sürdür, yoksa başlat. */

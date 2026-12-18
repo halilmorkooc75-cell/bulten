@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  narration,
   pickEnglishVoice,
   cleanSelection,
   pickTurkishVoice,
@@ -96,4 +97,23 @@ it("İngilizce kadın sesi varsa onu seçer", () => {
 });
 it("seçilen bölümde simgeleri okumaz", () => {
   expect(cleanSelection("🔊  Model takvimi")).toBe("Model takvimi");
+});
+
+it("model sürümlerini bölmeden okur", () => {
+  expect(speechChunks(["GPT-5.5 çıktı."])).toEqual(["GPT-5.5 çıktı."]);
+  expect(narration("GPT-5.5 %30", false)).toBe("Ci Pi Ti 5 nokta 5 yüzde 30");
+});
+it("doğal kadın sesine öncelik verir", () => {
+  expect(
+    pickTurkishVoice([
+      { name: "Yelda", lang: "tr-TR" },
+      { name: "Emel Natural", lang: "tr-TR" },
+    ])?.name,
+  ).toBe("Emel Natural");
+  expect(
+    pickEnglishVoice([
+      { name: "Zira", lang: "en-US" },
+      { name: "Jenny Neural", lang: "en-US" },
+    ])?.name,
+  ).toBe("Jenny Neural");
 });
