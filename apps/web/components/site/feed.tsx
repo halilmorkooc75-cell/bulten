@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { COMPANIES } from "@bulten/config/companies";
 import type { FeedStory } from "@/lib/site/stories";
 import { dayKey, formatDay } from "./format";
 import { StoryCard } from "./story-card";
@@ -32,13 +33,21 @@ export function Pagination({
   basePath,
   page,
   hasMore,
+  query = {},
 }: {
   basePath: string;
   page: number;
   hasMore: boolean;
+  /** Sayfa değişirken korunacak süzgeçler (ör. şirket). */
+  query?: Record<string, string>;
 }) {
   if (page === 1 && !hasMore) return null;
-  const href = (p: number) => (p === 1 ? basePath : `${basePath}?sayfa=${p}`);
+  const href = (p: number) => {
+    const params = new URLSearchParams(query);
+    if (p > 1) params.set("sayfa", String(p));
+    const qs = params.toString();
+    return qs ? `${basePath}?${qs}` : basePath;
+  };
   return (
     <nav className="mt-10 flex justify-between text-sm" aria-label="Sayfalar">
       {page > 1 ? (
@@ -57,22 +66,26 @@ export function Pagination({
   );
 }
 
+const pill = (isActive: boolean) =>
+  `rounded-full border px-3 py-1 text-sm ${
+    isActive ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 hover:bg-gray-50"
+  }`;
+
 export function CategoryNav({
   categories,
   active,
+  companyActive = false,
 }: {
   categories: { slug: string; name: string }[];
   active?: string;
+  /** Ana sayfada şirket seçiliyse "Tümü" vurgulanmaz. */
+  companyActive?: boolean;
 }) {
-  const pill = (isActive: boolean) =>
-    `rounded-full border px-3 py-1 text-sm ${
-      isActive ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 hover:bg-gray-50"
-    }`;
   return (
     <nav aria-label="Kategoriler">
       <ul className="flex flex-wrap gap-2">
         <li>
-          <Link href="/" className={pill(!active)}>
+          <Link href="/" className={pill(!active && !companyActive)}>
             Tümü
           </Link>
         </li>
@@ -83,6 +96,35 @@ export function CategoryNav({
             </Link>
           </li>
         ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** "Alphabet (Google)" gibi adlarda düğmede tanınan kısa adı gösterir. */
+function shortCompanyName(name: string): string {
+  return /\(([^)]+)\)/.exec(name)?.[1] ?? name;
+}
+
+/** Ana sayfada kategorilerin altında, aynı boyda şirket düğmeleri. */
+export function CompanyNav({ active }: { active?: string }) {
+  return (
+    <nav aria-label="Şirketler">
+      <ul className="flex flex-wrap gap-2">
+        {COMPANIES.map((company) => {
+          const isActive = active === company.slug;
+          return (
+            <li key={company.slug}>
+              <Link
+                href={isActive ? "/" : `/?sirket=${company.slug}`}
+                className={pill(isActive)}
+                aria-current={isActive ? "page" : undefined}
+              >
+                {shortCompanyName(company.name)}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

@@ -28,6 +28,20 @@ function inCategory(db: Database, slug: string): SQL {
   );
 }
 
+/** Takma adları Postgres düzenli ifadesi olarak tam kelime (\m ... \M) kalıbına çevirir. */
+function aliasPattern(aliases: string[]): string {
+  const escaped = aliases.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return `\\m(${escaped.join("|")})\\M`;
+}
+
+/** Hikâyenin Türkçe başlığı ya da "ne oldu" özeti bu şirketi ansın. */
+function mentions(aliases: string[]): SQL {
+  const pattern = aliasPattern(aliases);
+  return exists(
+    sql`(select 1 from story_summaries ss where ss.story_id = ${stories.id} and ss.lang = 'tr' and (ss.title ~ ${pattern} or ss.what_happened ~ ${pattern}))`,
+  );
+}
+
 const cardRelations = {
   summaries: { where: eq(storySummaries.lang, "tr") },
   storyTags: { with: { tag: true } },
@@ -36,10 +50,14 @@ const cardRelations = {
 export type FeedStory = Awaited<ReturnType<typeof listFeed>>["stories"][number];
 
 /** En yeni onaylı haberler; sayfa 1'den başlar. */
-export async function listFeed(db: Database, options: { category?: string; page?: number } = {}) {
+export async function listFeed(
+  db: Database,
+  options: { category?: string; companyAliases?: string[]; page?: number } = {},
+) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const conditions = [isPublic];
   if (options.category) conditions.push(inCategory(db, options.category));
+  if (options.companyAliases?.length) conditions.push(mentions(options.companyAliases));
 
   const rows = await db.query.stories.findMany({
     where: and(...conditions),
@@ -146,8 +164,7 @@ export async function listSitemapStories(db: Database) {
  */
 export async function listStoriesMentioning(db: Database, aliases: string[], limit = 8) {
   if (aliases.length === 0) return [];
-  const escaped = aliases.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const pattern = `\\m(${escaped.join("|")})\\M`;
+  const pattern = aliasPattern(aliases);
   const matches = await db
     .select({ id: stories.id })
     .from(storySummaries)

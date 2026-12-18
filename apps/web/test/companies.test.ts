@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DatabaseConnection } from "@bulten/database";
 import { createManualStory } from "@/lib/admin/stories";
 import { fiscalYearLabel, formatMoney, getCompanyFinancials } from "@/lib/site/companies";
-import { listStoriesMentioning } from "@/lib/site/stories";
+import { listFeed, listStoriesMentioning } from "@/lib/site/stories";
 import { connectTestDatabase, databaseUrl } from "./helpers";
 
 describe("şirket sayfası yardımcıları", () => {
@@ -53,6 +53,10 @@ describe.skipIf(!databaseUrl)("şirket sorguları", () => {
     const found = await listStoriesMentioning(conn.db, [name]);
     expect(found.map((s) => s.id)).toEqual([hit]);
     expect(await listStoriesMentioning(conn.db, [])).toEqual([]);
+
+    // Ana sayfadaki şirket süzgeci aynı eşleştirmeyi kullanır.
+    const feed = await listFeed(conn.db, { companyAliases: [name] });
+    expect(feed.stories.map((s) => s.id)).toEqual([hit]);
   });
 
   it("bilançosu olmayan şirket için boş liste döner", async () => {

@@ -1,6 +1,8 @@
 import { connection } from "next/server";
+import Link from "next/link";
+import { getCompany } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
-import { CategoryNav, Feed, Pagination, pageFromParam } from "@/components/site/feed";
+import { CategoryNav, CompanyNav, Feed, Pagination, pageFromParam } from "@/components/site/feed";
 import { SubscribeForm } from "@/components/site/subscribe-form";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
@@ -9,13 +11,15 @@ import { listFeed, listPublicCategories } from "@/lib/site/stories";
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ sayfa?: string }>;
+  searchParams: Promise<{ sayfa?: string; sirket?: string }>;
 }) {
   await connection();
-  const page = pageFromParam((await searchParams).sayfa);
+  const params = await searchParams;
+  const page = pageFromParam(params.sayfa);
+  const company = params.sirket ? getCompany(params.sirket) : undefined;
   const db = getDb();
   const [feed, categories, member] = await Promise.all([
-    listFeed(db, { page }),
+    listFeed(db, { page, companyAliases: company?.aliases }),
     listPublicCategories(db),
     getCurrentMember(),
   ]);
@@ -36,13 +40,33 @@ export default async function HomePage({
           )}
         </section>
       )}
-      <CategoryNav categories={categories} />
+      <div className="space-y-3">
+        <CategoryNav categories={categories} companyActive={Boolean(company)} />
+        <CompanyNav active={company?.slug} />
+      </div>
+      {company && (
+        <p className="text-sm text-gray-600">
+          <strong className="text-black">{company.name}</strong> ile ilgili haberler gösteriliyor.{" "}
+          <Link href={`/sirketler/${company.slug}`} className="underline">
+            Şirket sayfası
+          </Link>
+        </p>
+      )}
       {feed.stories.length === 0 ? (
-        <p className="text-gray-600">Henüz yayınlanmış haber yok. Yakında burada olacak.</p>
+        <p className="text-gray-600">
+          {company
+            ? "Bu şirketle ilgili henüz yayınlanmış haber yok."
+            : "Henüz yayınlanmış haber yok. Yakında burada olacak."}
+        </p>
       ) : (
         <Feed stories={feed.stories} />
       )}
-      <Pagination basePath="/" page={feed.page} hasMore={feed.hasMore} />
+      <Pagination
+        basePath="/"
+        page={feed.page}
+        hasMore={feed.hasMore}
+        query={company ? { sirket: company.slug } : {}}
+      />
     </div>
   );
 }
