@@ -13,7 +13,10 @@ import {
   fiscalYearLabel,
   formatMoney,
   getCompanyFinancials,
+  getCompanyQuarters,
+  quarterLabel,
   type CompanyFinancialRow,
+  type CompanyQuarterRow,
 } from "@/lib/site/companies";
 import { siteUrl } from "@/lib/site/request";
 import { getStockChart } from "@/lib/site/stocks";
@@ -168,6 +171,96 @@ function Financials({ rows }: { rows: CompanyFinancialRow[] }) {
   );
 }
 
+const QUARTER_COLUMNS: { key: keyof CompanyQuarterRow; label: string }[] = [
+  { key: "revenue", label: "Gelir" },
+  { key: "operatingIncome", label: "Faaliyet kârı" },
+  { key: "netIncome", label: "Net kâr" },
+  { key: "epsDiluted", label: "Hisse başı kâr" },
+];
+
+function Quarters({ slug, rows }: { slug: string; rows: CompanyQuarterRow[] }) {
+  const pdfUrl = `/sirketler/${slug}/bilanco.pdf`;
+  return (
+    <div className="space-y-3">
+      <a
+        href={pdfUrl}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-50"
+      >
+        <span aria-hidden>⬇</span> Tüm çeyrekler (PDF)
+      </a>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 text-left">
+              <th className="py-2 pr-3 font-semibold text-gray-700">Çeyrek</th>
+              {QUARTER_COLUMNS.map((column) => (
+                <th key={column.key} className="px-2 py-2 text-right font-semibold text-gray-700">
+                  {column.label}
+                </th>
+              ))}
+              <th className="py-2 pl-2 text-right font-semibold text-gray-700">Belge</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.periodEnd} className="border-b border-gray-100">
+                <th scope="row" className="py-2 pr-3 text-left font-normal text-gray-700">
+                  {quarterLabel(row)}
+                </th>
+                {QUARTER_COLUMNS.map((column) => {
+                  const value = row[column.key] as number | null;
+                  return (
+                    <td
+                      key={column.key}
+                      className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
+                        value !== null && value < 0 ? "text-red-700" : "text-gray-900"
+                      }`}
+                    >
+                      {formatCell(column.key as keyof CompanyFinancialRow, value, row.currency)}
+                    </td>
+                  );
+                })}
+                <td className="whitespace-nowrap py-2 pl-2 text-right">
+                  <a
+                    href={`${pdfUrl}?donem=${row.periodEnd}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="font-medium text-blue-700 hover:underline"
+                  >
+                    PDF
+                  </a>
+                  {row.sourceUrl && (
+                    <>
+                      {" · "}
+                      <a
+                        href={row.sourceUrl}
+                        target="_blank"
+                        rel="noopener"
+                        className="text-gray-600 hover:underline"
+                        title="SEC'teki resmi rapor"
+                      >
+                        SEC
+                      </a>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-gray-500">
+        Kaynak: SEC EDGAR, şirketin 10-Q ve 10-K raporları. 4. çeyrek ayrıca raporlanmadığı için
+        yıllık rakamdan ilk üç çeyrek çıkarılarak hesaplanır; o çeyrekte hisse başı kâr boş kalır.
+        PDF&apos;ler bu verilerden otomatik hazırlanır; &quot;SEC&quot; bağlantısı şirketin resmi
+        raporunu açar. Yatırım tavsiyesi değildir.
+      </p>
+    </div>
+  );
+}
+
 export default async function CompanyPage({ params }: Params) {
   await connection();
   const company = getCompany((await params).slug);
@@ -175,8 +268,9 @@ export default async function CompanyPage({ params }: Params) {
 
   const db = getDb();
   const hasStock = company.status === "public" && !!company.ticker;
-  const [financials, news, stock] = await Promise.all([
+  const [financials, quarters, news, stock] = await Promise.all([
     company.secCik ? getCompanyFinancials(db, company.slug) : Promise.resolve([]),
+    company.secCik ? getCompanyQuarters(db, company.slug, 8) : Promise.resolve([]),
     listStoriesMentioning(db, company.aliases, 6),
     hasStock ? getStockChart(company.ticker!) : Promise.resolve(null),
   ]);
@@ -296,6 +390,22 @@ export default async function CompanyPage({ params }: Params) {
             </p>
           )}
         </section>
+
+        {company.status === "public" && (
+          <section className="space-y-4">
+            <SectionTitle>Çeyreklik bilanço</SectionTitle>
+            {quarters.length > 0 ? (
+              <Quarters slug={company.slug} rows={quarters} />
+            ) : (
+              <p className="text-gray-600">
+                {company.name} çeyrek sonuçlarını ABD SEC&apos;e makinece okunabilir biçimde
+                vermiyor
+                {financials.length === 0 ? " ya da henüz ilk çeyrek raporu yayımlanmadı" : ""}; bu
+                yüzden çeyreklik tablo gösterilemiyor.
+              </p>
+            )}
+          </section>
+        )}
 
         <section className="space-y-2">
           <SectionTitle>{company.name} ile ilgili son haberler</SectionTitle>
