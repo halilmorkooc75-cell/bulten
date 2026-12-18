@@ -109,6 +109,18 @@ async function setPassword(db: Database, subscriberId: string, passwordHash: str
     });
 }
 
+/** Adres için abone kaydını bulur; yoksa (henüz abone olmadan) açar. */
+async function ensureSubscriber(db: Database, email: string, source: string) {
+  await db
+    .insert(subscribers)
+    .values({ email, unsubscribeToken: token(), signupSource: source })
+    .onConflictDoNothing({ target: subscribers.email });
+  return db.query.subscribers.findFirst({
+    where: eq(subscribers.email, email),
+    columns: { id: true },
+  });
+}
+
 export type SignupResult =
   /** Doğrulama e-postası gönderilmeli. */
   | { action: "send_verification"; token: string }
@@ -143,14 +155,7 @@ export async function completeSignup(
   const used = await consumeToken(db, value, "verify", now);
   if (!used?.passwordHash) return null;
 
-  await db
-    .insert(subscribers)
-    .values({ email: used.email, unsubscribeToken: token(), signupSource: "kayit" })
-    .onConflictDoNothing({ target: subscribers.email });
-  const subscriber = await db.query.subscribers.findFirst({
-    where: eq(subscribers.email, used.email),
-    columns: { id: true },
-  });
+  const subscriber = await ensureSubscriber(db, used.email, "kayit");
   if (!subscriber) return null;
   await setPassword(db, subscriber.id, used.passwordHash);
   return startSession(db, subscriber.id, now);
@@ -197,16 +202,17 @@ export async function loginWithPassword(
   return { ok: true, session: await startSession(db, account.subscriberId, now) };
 }
 
-/** "Şifremi unuttum": yalnız şifreli hesabı olan adres için yenileme bağlantısı üretir. */
+/**
+ * "Şifremi unuttum": adrese şifre belirleme bağlantısı üretir. Henüz şifresi
+ * olmayan adres (ör. eski abone) de bu yolla şifre koyabilir; adresin sahibi
+ * olduğu bağlantıya tıklayınca kanıtlanır.
+ */
 export async function requestPasswordReset(
   db: Database,
   rawEmail: string,
   now = new Date(),
 ): Promise<string | null> {
-  const email = normalizeEmail(rawEmail);
-  const account = await findAccount(db, email);
-  if (!account?.password) return null;
-  return issueToken(db, email, "reset", now);
+  return issueToken(db, normalizeEmail(rawEmail), "reset", now);
 }
 
 /** Yenileme bağlantısı: yeni şifreyi yazar, kilidi kaldırır, oturum başlatır. */
@@ -218,10 +224,7 @@ export async function resetPassword(
 ): Promise<NewSession | null> {
   const used = await consumeToken(db, value, "reset", now);
   if (!used) return null;
-  const subscriber = await db.query.subscribers.findFirst({
-    where: eq(subscribers.email, used.email),
-    columns: { id: true },
-  });
+  const subscriber = await ensureSubscriber(db, used.email, "sifre");
   if (!subscriber) return null;
   await setPassword(db, subscriber.id, await hashPassword(newPassword));
   // Şifre değişince diğer cihazlardaki oturumlar kapansın.

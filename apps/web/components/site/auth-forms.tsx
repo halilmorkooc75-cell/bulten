@@ -158,8 +158,8 @@ export function ForgotPasswordForm() {
   if (state.sent) {
     return (
       <p role="status" className="rounded-md bg-green-50 p-4 text-sm text-green-900">
-        Bu adresle bir hesap varsa şifre yenileme bağlantısı gönderdik. Birkaç dakika içinde
-        gelmezse gereksiz klasörüne bakın.
+        E-postanıza şifre belirleme bağlantısı gönderdik (kod değil, tıklanacak bir bağlantı).
+        Birkaç dakika içinde gelmezse gereksiz klasörüne bakın.
       </p>
     );
   }

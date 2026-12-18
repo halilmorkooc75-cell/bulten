@@ -9,8 +9,7 @@ export default function ForgotPasswordPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold">Şifremi unuttum</h1>
         <p className="text-sm text-gray-700">
-          Kayıtlı e-posta adresinizi girin, size yeni şifre belirlemeniz için bir bağlantı
-          gönderelim.
+          E-posta adresinizi girin, size yeni şifre belirlemeniz için bir bağlantı gönderelim.
         </p>
       </div>
       <ForgotPasswordForm />

@@ -97,7 +97,6 @@ describe.skipIf(!databaseUrl)("ziyaretçi hesabı ve abonelik", () => {
     const locked = await loginWithPassword(conn.db, email, password);
     expect(locked).toEqual({ ok: false, reason: "locked" });
 
-    expect(await requestPasswordReset(conn.db, `yok-${randomUUID()}@x.com`)).toBeNull();
     const token = await requestPasswordReset(conn.db, email, tick());
     expect(token).toBeTruthy();
     const session = await resetPassword(conn.db, token!, "yeni-sifre-456");
@@ -106,6 +105,15 @@ describe.skipIf(!databaseUrl)("ziyaretçi hesabı ve abonelik", () => {
 
     expect((await loginWithPassword(conn.db, email, password)).ok).toBe(false);
     expect((await loginWithPassword(conn.db, email, "yeni-sifre-456")).ok).toBe(true);
+  });
+
+  it("şifresi olmayan adres (ör. eski abone) şifremi unuttum ile şifre koyabilir", async () => {
+    const old = `eski-abone-${randomUUID()}@example.com`;
+    const token = await requestPasswordReset(conn.db, old);
+    expect(token).toBeTruthy();
+    expect(await resetPassword(conn.db, token!, "eski-abone-sifre")).not.toBeNull();
+    expect((await loginWithPassword(conn.db, old, "eski-abone-sifre")).ok).toBe(true);
+    await conn.db.delete(schema.subscribers).where(eq(schema.subscribers.email, old));
   });
 
   it("giriş yapan kişi abone olur, tercih değiştirir ve ayrılır; durum kalıcıdır", async () => {

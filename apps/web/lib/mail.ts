@@ -123,7 +123,7 @@ export async function sendPasswordReset(to: string, link: string): Promise<void>
     to,
     link,
     tag: "uye-sifre",
-    subject: `${brand.name} şifre yenileme`,
-    text: `${brand.name} şifrenizi yenilemek için bu bağlantıyı açın (1 saat geçerli):\n\n${link}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.`,
+    subject: `${brand.name} şifre belirleme`,
+    text: `${brand.name} hesabınız için yeni şifre belirlemek üzere bu bağlantıyı açın (1 saat geçerli):\n\n${link}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.`,
   });
 }
