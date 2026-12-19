@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Google_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { brand } from "@bulten/email-templates";
+import { introInitScript } from "@/components/site/intro-script";
 import { themeInitScript } from "@/components/theme/theme-script";
 import "./globals.css";
 
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="tr" className={googleSans.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + introInitScript }} />
       </head>
       <body className="min-h-screen bg-white font-sans text-gray-900 antialiased">{children}</body>
     </html>
