@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { getDb } from "@/lib/db";
+import { INTEREST_COOKIE } from "@/lib/site/interests";
 import { deleteMemberSession, findSessionMember, type Member } from "@/lib/members";
 
 const COOKIE_NAME = "bulten_uye";
@@ -37,4 +38,6 @@ export async function endMemberSession(): Promise<void> {
   const token = store.get(COOKIE_NAME)?.value;
   if (token) await deleteMemberSession(getDb(), token);
   store.delete(COOKIE_NAME);
+  // Ortak bilgisayarda bir sonraki kişi okunan konuları görmesin.
+  store.delete(INTEREST_COOKIE);
 }

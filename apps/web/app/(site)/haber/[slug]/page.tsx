@@ -7,6 +7,7 @@ import { brand } from "@bulten/email-templates";
 import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { SpeakSection } from "@/components/site/listen-button";
+import { ReadingRecorder } from "@/components/site/reading-recorder";
 import { ReportStory } from "@/components/site/report-story";
 import { ShareButtons } from "@/components/site/share-buttons";
 import {
@@ -18,6 +19,7 @@ import {
   titleColor,
 } from "@/components/site/story-card";
 import { SubscribeSection } from "@/components/site/subscribe-form";
+import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
 import { speechParts } from "@/lib/site/speech";
@@ -54,9 +56,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function StoryPage({ params }: Params) {
   await connection();
-  const story = await getPublicStory(getDb(), (await params).slug);
+  const [story, member] = await Promise.all([
+    getPublicStory(getDb(), (await params).slug),
+    getCurrentMember(),
+  ]);
   const summary = story?.summaries[0];
   if (!story || !summary) notFound();
+  // "Senin için" sırası: yalnız üyelerde, okunan haberin kategorileri kendi tarayıcısında sayılır.
+  const readCategories = story.storyTags
+    .filter(({ tag }) => tag.isCategory)
+    .map(({ tag }) => tag.slug);
   const en = story.summaries.find((row) => row.lang === "en" && row.updatedAt >= summary.updatedAt);
   const speech = speechParts(summary);
 
@@ -85,6 +94,7 @@ export default async function StoryPage({ params }: Params) {
         // JSON içinde "<" kaçırılır; metin script etiketini kapatamaz.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
+      {member && <ReadingRecorder categories={readCategories} />}
       <header className="space-y-3">
         {story.publishedAt && (
           <time dateTime={story.publishedAt.toISOString()} className="block text-sm text-gray-500">

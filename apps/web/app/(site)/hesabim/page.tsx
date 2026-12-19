@@ -103,6 +103,16 @@ export default async function AccountPage({
         </div>
       </div>
 
+      <Link
+        href="/senin-icin"
+        className="block rounded-xl p-4 text-sm ring-1 ring-blue-200 hover:bg-blue-50"
+      >
+        <strong className="text-blue-800">Senin için →</strong>{" "}
+        <span className="text-gray-700">
+          Takip ettiğiniz şirketlere, konularınıza ve okuduklarınıza göre sıralanmış haberler.
+        </span>
+      </Link>
+
       {message && (
         <p
           role="status"
