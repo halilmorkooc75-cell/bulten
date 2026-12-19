@@ -3,6 +3,7 @@ import type { FeedStory } from "@/lib/site/stories";
 import { aiSpeech, speechParts } from "@/lib/site/speech";
 import { formatDateTime, hostname } from "./format";
 import { SpeakSection } from "./listen-button";
+import { ShareButtons } from "./share-buttons";
 
 export function CategoryPills({ story }: { story: Pick<FeedStory, "storyTags"> }) {
   const categories = story.storyTags.filter(({ tag }) => tag.isCategory);
@@ -219,6 +220,7 @@ export function StoryCard({ story }: { story: FeedStory }) {
         )}
       </div>
       <SourceLine story={story} />
+      <ShareButtons path={`/haber/${story.slug}`} title={summary.title} compact />
     </article>
   );
 }
