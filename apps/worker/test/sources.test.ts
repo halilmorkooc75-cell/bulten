@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { arxivAdapter, buildArxivUrl } from "../src/sources/arxiv";
 import { parseTrending } from "../src/sources/github-trending";
 import { hackerNewsAdapter } from "../src/sources/hackernews";
-import { parseFeed } from "../src/sources/rss";
+import { keywordMatcher, parseFeed, rssAdapter } from "../src/sources/rss";
 import type { FetchLike, Source } from "../src/sources";
 import { ARXIV_FEED, ATOM_FEED, RSS_FEED, TRENDING_HTML } from "./fixtures/feeds";
 
@@ -56,6 +56,38 @@ describe("parseFeed", () => {
       title: "Notes on a new open-weights model",
       author: "Jane Writer",
     });
+  });
+});
+
+describe("rssAdapter filters", () => {
+  const feed = `<?xml version="1.0"?><rss version="2.0"><channel>
+    <item><title>Samsung unveils new AI chip</title><link>https://a.example/1</link><pubDate>Sat, 19 Dec 2026 06:00:00 GMT</pubDate></item>
+    <item><title>Snowstorm hits Tokyo</title><link>https://a.example/2</link><pubDate>Sat, 19 Dec 2026 06:00:00 GMT</pubDate></item>
+    <item><title>Old AI story</title><link>https://a.example/3</link><pubDate>Mon, 14 Dec 2026 06:00:00 GMT</pubDate></item>
+  </channel></rss>`;
+  const now = new Date("2026-12-19T08:00:00Z");
+
+  it("keeps every item when no filter is set", async () => {
+    const items = await rssAdapter(source({}), { fetch: fakeFetch([feed]), now });
+    expect(items).toHaveLength(3);
+  });
+
+  it("keeps only recent items whose title has a keyword", async () => {
+    const items = await rssAdapter(source({ config: { keywords: ["AI"], maxAgeHours: 36 } }), {
+      fetch: fakeFetch([feed]),
+      now,
+    });
+    expect(items.map((i) => i.url)).toEqual(["https://a.example/1"]);
+  });
+
+  it("matches whole words only, ignoring case", () => {
+    const matches = keywordMatcher(["AI", "A.I.", "large language model"]);
+    expect(matches("AI-powered robots")).toBe(true);
+    expect(matches("Alibaba's ai push")).toBe(true);
+    expect(matches("Why A.I. matters")).toBe(true);
+    expect(matches("A new Large Language Model")).toBe(true);
+    expect(matches("Taiwan said rain")).toBe(false);
+    expect(matches("Mumbai airport")).toBe(false);
   });
 });
 
