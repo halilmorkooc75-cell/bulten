@@ -1,5 +1,4 @@
 import { NetworkIntro } from "@/components/site/network-intro";
-import { BrandIcon } from "@/components/site/brand-icon";
 import { SiteSpeaker } from "@/components/site/selection-speaker";
 import { LanguageToggle } from "@/components/site/language-toggle";
 import Link from "next/link";
@@ -38,7 +37,6 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
       <header className="border-b border-gray-200">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
           <Link href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <BrandIcon />
             <img
               src="/logo-yazi.svg"
               alt={brand.name}
