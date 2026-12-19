@@ -1,5 +1,5 @@
 import { InstallBanner, PwaSetup } from "@/components/site/app-install";
-import { NetworkIntro } from "@/components/site/network-intro";
+import { LogoHero } from "@/components/site/logo-hero";
 import { SiteSpeaker } from "@/components/site/selection-speaker";
 import { LanguageToggle } from "@/components/site/language-toggle";
 import Link from "next/link";
@@ -31,7 +31,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
 header nav a:hover{text-decoration:underline;text-underline-offset:5px}
 ::selection{background:#9CE9DB;color:#122E34}
 `}</style>
-      <NetworkIntro />
+      <LogoHero />
       <PageViewTracker />
       <PwaSetup />
       <SiteSpeaker />

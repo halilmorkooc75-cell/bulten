@@ -1,0 +1,80 @@
+/* Renkler Hakkında sayfasındaki virgül kutusuyla aynı: açıkta turkuaz zemin
+   üzerinde açık virgül, koyuda koyu turkuaz zemin üzerinde açık virgül. */
+.hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  height: 100svh;
+  background: var(--color-blue-600);
+  color: var(--color-white);
+}
+:global(.dark) .hero {
+  background: var(--color-blue-200);
+  color: var(--color-gray-900);
+}
+:global(.intro-seen) .hero {
+  display: none;
+}
+.comma {
+  width: min(28vw, 24vh, 260px);
+  aspect-ratio: 248 / 400;
+  background: currentColor;
+  mask: url("/hakkinda-virgul.png") center / contain no-repeat;
+  animation: appear 2.2s 0.2s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+.down {
+  position: absolute;
+  bottom: max(24px, 4vh);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.85;
+  cursor: pointer;
+  animation: rise 0.8s 2s both;
+}
+.down:hover {
+  opacity: 1;
+}
+.down svg {
+  animation: nudge 1.6s 2.8s ease-in-out infinite;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+/* Virgül yavaşça belirir: soluk ve hafif küçük başlar. */
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes nudge {
+  50% {
+    transform: translateY(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comma,
+  .down,
+  .down svg {
+    animation: none;
+  }
+  .comma {
+    animation: fade 1.6s both;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
