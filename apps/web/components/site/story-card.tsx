@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { FeedStory } from "@/lib/site/stories";
 import { aiSpeech, speechParts } from "@/lib/site/speech";
 import { formatDateTime, hostname } from "./format";
+import { GlossaryText } from "./glossary-text";
 import { SpeakSection } from "./listen-button";
 import { ShareButtons } from "./share-buttons";
 
@@ -76,12 +77,25 @@ export function titleColor(summary: { marketMoving: boolean }): string {
   return summary.marketMoving ? "text-red-700" : "text-black";
 }
 
-export function Parallel({ tr, en }: { tr: string; en?: string | null }) {
-  if (!en) return <>{tr}</>;
+/**
+ * Türkçe ve İngilizce metni yan yana koyar; dil düğmesi hangisinin görüneceğini
+ * CSS ile seçer. `glossary` açıksa sözlük terimlerinde açıklama notu çıkar.
+ */
+export function Parallel({
+  tr,
+  en,
+  glossary = false,
+}: {
+  tr: string;
+  en?: string | null;
+  glossary?: boolean;
+}) {
+  const trText = glossary ? <GlossaryText text={tr} /> : tr;
+  if (!en) return <>{trText}</>;
   return (
     <span translate="no">
-      <span className="copy-tr">{tr}</span>
-      <span className="copy-en">{en}</span>
+      <span className="copy-tr">{trText}</span>
+      <span className="copy-en">{glossary ? <GlossaryText text={en} lang="en" /> : en}</span>
     </span>
   );
 }
@@ -194,7 +208,7 @@ export function StoryCard({ story }: { story: FeedStory }) {
           englishText={en?.whatHappened}
           label="Ne oldu?"
         />{" "}
-        <Parallel tr={summary.whatHappened} en={en?.whatHappened} />
+        <Parallel tr={summary.whatHappened} en={en?.whatHappened} glossary />
       </p>
       <p className="text-gray-700">
         <span className="font-medium">Neden önemli? </span>
@@ -203,7 +217,7 @@ export function StoryCard({ story }: { story: FeedStory }) {
           englishText={en?.whyItMatters}
           label="Neden önemli?"
         />{" "}
-        <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} />
+        <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} glossary />
       </p>
       <AiInsight summary={summary} en={en} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">

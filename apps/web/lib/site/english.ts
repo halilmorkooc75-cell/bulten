@@ -48,6 +48,7 @@ const labels: Record<string, string> = {
   "AI şirketleri": "AI companies",
   "AI tarihi": "AI history",
   Takvim: "Calendar",
+  Sözlük: "Glossary",
   "Giriş yap": "Sign in",
   Hesabım: "My account",
   Abonesiniz: "Subscribed",
