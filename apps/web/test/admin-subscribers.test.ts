@@ -17,6 +17,8 @@ describe("abone CSV", () => {
     email: "a@example.com",
     status: "active",
     frequency: "instant",
+    dailyDigest: true,
+    weeklyReport: false,
     keywords: ["claude", "gpt"],
     categories: [],
     companies: ["nvidia"],
@@ -31,7 +33,7 @@ describe("abone CSV", () => {
     const csv = subscribersToCsv([base]);
     expect(csv.startsWith("\uFEFFe-posta;durum")).toBe(true);
     expect(csv).toContain(
-      "a@example.com;active;instant;evet;;claude, gpt;nvidia;2026-12-01T10:00:00.000Z;;",
+      "a@example.com;active;instant;evet;hayir;evet;;claude, gpt;nvidia;2026-12-01T10:00:00.000Z;;",
     );
   });
 

@@ -19,8 +19,8 @@ export default async function MemberLoginPage({
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold">Giriş yap</h1>
         <p className="text-sm text-gray-700">
-          Giriş yaptıktan sonra anlık haberleri ya da haftalık bülteni e-postanızda almayı
-          seçebilirsiniz.
+          Giriş yaptıktan sonra anlık haberleri, günlük özeti ya da haftalık AI raporunu
+          e-postanızda almayı seçebilirsiniz.
         </p>
       </div>
       {returnTo?.startsWith("/sirketler/") && (

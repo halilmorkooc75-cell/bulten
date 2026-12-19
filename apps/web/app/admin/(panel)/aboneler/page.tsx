@@ -7,7 +7,7 @@ import {
   listSubscribers,
   subscriberStats,
   SUBSCRIBERS_PAGE_SIZE,
-  type SubscriberFrequency,
+  subscriptionLabel,
   type SubscriberStatus,
   type SubscriberView,
 } from "@/lib/admin/subscribers";
@@ -28,12 +28,6 @@ const STATUS_LABELS: Record<SubscriberStatus, { label: string; className: string
   unsubscribed: { label: "Ayrıldı", className: "bg-amber-50 text-amber-800 ring-amber-200" },
   bounced: { label: "Adres geçersiz", className: "bg-red-50 text-red-700 ring-red-200" },
   complained: { label: "Spam dedi", className: "bg-red-50 text-red-700 ring-red-200" },
-};
-
-const FREQUENCY_LABELS: Record<SubscriberFrequency, string> = {
-  weekly: "Haftalık bülten",
-  daily: "Günlük",
-  instant: "Anlık",
 };
 
 function href(params: { gorunum?: string; ara?: string; sayfa?: number }) {
@@ -71,7 +65,8 @@ export default async function SubscribersPage({
 
   const cards = [
     { label: "Aktif abone", value: stats.active, note: `son 7 günde +${stats.newThisWeek}` },
-    { label: "Haftalık bülten", value: stats.weekly },
+    { label: "Günlük özet", value: stats.daily },
+    { label: "Haftalık rapor", value: stats.weekly },
     { label: "Anlık e-posta", value: stats.instant },
     { label: "Üye hesabı", value: stats.accounts, note: "şifreyle kayıtlı" },
     { label: "Ayrılan", value: stats.left },
@@ -79,7 +74,7 @@ export default async function SubscribersPage({
 
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {cards.map((card) => (
           <div key={card.label} className="rounded-lg bg-white p-4 ring-1 ring-gray-200">
             <div className="text-xs text-gray-500">{card.label}</div>
@@ -172,7 +167,7 @@ export default async function SubscribersPage({
                       </span>
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap">
-                      {row.status === "active" ? FREQUENCY_LABELS[row.frequency] : "-"}
+                      {row.status === "active" ? subscriptionLabel(row) : "-"}
                     </td>
                     <td className="px-4 py-2 text-xs text-gray-700">
                       {interests.length > 0 && <div>{interests.join(", ")}</div>}

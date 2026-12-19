@@ -81,7 +81,13 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
               <Link
                 href="/hesabim"
                 title={`Abonesiniz: ${
-                  member.frequency === "instant" ? "seçtiğiniz anlık haberler" : "haftalık bülten"
+                  [
+                    member.frequency === "instant" ? "seçtiğiniz anlık haberler" : null,
+                    member.dailyDigest ? "günlük özet" : null,
+                    member.weeklyReport ? "haftalık AI raporu" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "takip ettiğiniz şirketlerin haberleri"
                 } ${member.email} adresine geliyor. Tercihleri değiştirmek için tıklayın.`}
                 className="rounded-md bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-900 ring-1 ring-green-200 hover:ring-green-800"
               >

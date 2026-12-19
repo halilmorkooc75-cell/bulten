@@ -40,6 +40,10 @@ const messages: Record<string, { text: string; ok: boolean }> = {
     text: "Aboneliğiniz iptal edildi; artık size hiç e-posta göndermeyeceğiz. Fikrinizi değiştirirseniz aşağıdan yeniden abone olabilirsiniz.",
     ok: true,
   },
+  "secim-gerekli": {
+    text: "En az birini seçin: anlık haberler, günlük özet ya da haftalık AI raporu.",
+    ok: false,
+  },
   "onay-gerekli": {
     text: "Devam etmek için aydınlatma metnini okuduğunuzu onaylayın.",
     ok: false,
@@ -115,7 +119,7 @@ export default async function AccountPage({
         <p className="text-sm text-gray-700">
           {active
             ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir. Hiç e-posta istemiyorsanız sağ üstteki “Aboneliği iptal et” düğmesini kullanın."
-            : "Haftalık bülteni ya da seçtiğiniz konulardaki anlık haberleri e-postanıza gönderelim."}
+            : "Seçtiğiniz konulardaki anlık haberleri, her sabah günlük özeti ya da pazartesi haftalık AI raporunu e-postanıza gönderelim."}
         </p>
         <form action={saveMembershipAction} className="space-y-4">
           <TopicPicker
@@ -128,8 +132,16 @@ export default async function AccountPage({
                     frequency: member.frequency,
                     keywords: member.keywords,
                     categories: member.categories,
+                    dailyDigest: member.dailyDigest,
+                    weeklyReport: member.weeklyReport,
                   }
-                : { frequency: "instant", keywords: [], categories: [] }
+                : {
+                    frequency: "weekly",
+                    keywords: [],
+                    categories: [],
+                    dailyDigest: true,
+                    weeklyReport: true,
+                  }
             }
           />
           {!active && (
@@ -199,7 +211,7 @@ export default async function AccountPage({
             </ul>
             <p className="text-xs text-gray-600">
               {active
-                ? "Bu şirketlerin yeni haberleri e-postanıza anında gelir (haftalık bülten seçtiyseniz de)."
+                ? "Bu şirketlerin yeni haberleri e-postanıza anında gelir (yalnız özet e-postalarını seçtiyseniz de)."
                 : "Aboneliğiniz kapalı olduğu için şu an e-posta gönderilmiyor. Yukarıdan abone olun."}{" "}
               Anlık abonelikte hiç konu seçmediyseniz yalnız bu şirketlerin haberleri gelir.
             </p>
@@ -223,9 +235,9 @@ export default async function AccountPage({
         <section id="iptal" className="space-y-3 rounded-xl p-6 ring-1 ring-red-200">
           <h2 className="font-semibold">Aboneliği iptal et</h2>
           <p className="text-sm text-gray-700">
-            İptal ederseniz haftalık bülten, anlık haber ve şirket takibi e-postalarının hepsi
-            durur. Takip ettiğiniz şirketler ve konularınız hesabınızda kalır; istediğiniz zaman bu
-            sayfadan yeniden abone olabilirsiniz.
+            İptal ederseniz anlık haber, günlük özet, haftalık rapor ve şirket takibi e-postalarının
+            hepsi durur. Takip ettiğiniz şirketler ve konularınız hesabınızda kalır; istediğiniz
+            zaman bu sayfadan yeniden abone olabilirsiniz.
           </p>
           <details className="group" open={params.iptal === "onay"}>
             <summary className="inline-block cursor-pointer list-none rounded-md px-4 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-300 hover:bg-red-50 group-open:hidden">

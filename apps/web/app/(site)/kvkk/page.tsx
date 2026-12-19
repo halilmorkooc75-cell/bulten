@@ -52,7 +52,7 @@ const DATA_ROWS: Row[] = [
   },
   {
     category: "Müşteri işlem",
-    data: "Haftalık bülten veya anlık haber tercihi, seçtiğiniz konu ve kategori filtreleri, takip ettiğiniz şirketler, abonelik başlangıç ve bitiş tarihleri, size gönderilen e-postaların gönderim kayıtları",
+    data: "Anlık haber, günlük özet ve haftalık rapor tercihleri, seçtiğiniz konu ve kategori filtreleri, takip ettiğiniz şirketler, abonelik başlangıç ve bitiş tarihleri, size gönderilen e-postaların gönderim kayıtları",
     purpose:
       "Size yalnızca istediğiniz haberlerin gönderilmesi, aboneliğinizin ve takip listenizin yönetilmesi, aynı haberin size iki kez gönderilmemesi",
     basis: "Üyelik sözleşmesinin ifası (m. 5/2-c)",
