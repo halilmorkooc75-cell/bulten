@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
+import { modelHistory, type Release } from "@/lib/site/model-history";
 
-const releases = [
+const recent: readonly Release[] = [
   [
     "2026-02-05",
     "Anthropic",
@@ -68,7 +69,9 @@ const releases = [
     "DeepSeek V4.1 Flash 1214",
     "https://api-docs.deepseek.com/news/news261214/",
   ],
-] as const;
+];
+// Geçmişten bugüne tüm çıkışlar, tarih sırasıyla.
+const releases = [...modelHistory, ...recent].sort((a, b) => a[0].localeCompare(b[0]));
 const subscribe = (cb: () => void) => {
   window.addEventListener("languagechange-bulten", cb);
   return () => window.removeEventListener("languagechange-bulten", cb);
@@ -104,8 +107,8 @@ export default function Calendar() {
       </h1>
       <p className="mt-2 text-sm text-gray-600">
         {t(
-          "Resmî duyurulardan seçilen çıkışlar. Kaynağı açmak için model adına dokunun.",
-          "Selected releases from official announcements. Tap a model to open its source.",
+          "GPT-2'den (2019) ve ChatGPT'den bu yana resmî duyurulardan seçilen çıkışlar. Kaynağı açmak için model adına dokunun.",
+          "Releases from official announcements since GPT-2 (2019) and ChatGPT. Tap a model to open its source.",
         )}
       </p>
       <div className="my-6 flex flex-wrap items-center gap-2">
@@ -186,7 +189,7 @@ export default function Calendar() {
                 .filter((r) => r[0] === key)
                 .map((r) => (
                   <a
-                    key={r[3]}
+                    key={r[1] + r[3]}
                     href={r[4]}
                     target="_blank"
                     rel="noreferrer"
@@ -212,26 +215,39 @@ export default function Calendar() {
         <summary className="cursor-pointer font-semibold">
           {t("Tüm çıkışlar", "All releases")} ({filtered.length})
         </summary>
-        {[...filtered].reverse().map(([date, name, slug, model, url]) => (
-          <div
-            key={model}
-            className="flex flex-wrap items-center gap-3 border-b border-gray-200 py-3 text-sm"
-          >
-            <button
-              className="tabular-nums text-gray-600 hover:underline"
-              onClick={() => setChosen(date.slice(0, 7))}
-            >
-              {date.split("-").reverse().join(".")}
-            </button>
-            <Link href={"/sirketler/" + slug}>{name}</Link>
-            <a
-              className="font-semibold hover:underline sm:ml-auto"
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {model} ↗
-            </a>
+        {[...new Set(filtered.map((r) => r[0].slice(0, 4)))].reverse().map((year) => (
+          <div key={year}>
+            <h3 className="mt-6 border-b-2 border-gray-300 py-2 text-lg font-bold">
+              {year}{" "}
+              <span className="text-sm font-normal text-gray-600">
+                ({filtered.filter((r) => r[0].startsWith(year)).length})
+              </span>
+            </h3>
+            {filtered
+              .filter((r) => r[0].startsWith(year))
+              .reverse()
+              .map(([date, name, slug, model, url]) => (
+                <div
+                  key={date + model}
+                  className="flex flex-wrap items-center gap-3 border-b border-gray-200 py-3 text-sm"
+                >
+                  <button
+                    className="tabular-nums text-gray-600 hover:underline"
+                    onClick={() => setChosen(date.slice(0, 7))}
+                  >
+                    {date.split("-").reverse().join(".")}
+                  </button>
+                  {slug ? <Link href={"/sirketler/" + slug}>{name}</Link> : <span>{name}</span>}
+                  <a
+                    className="font-semibold hover:underline sm:ml-auto"
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {model} ↗
+                  </a>
+                </div>
+              ))}
           </div>
         ))}
       </details>
