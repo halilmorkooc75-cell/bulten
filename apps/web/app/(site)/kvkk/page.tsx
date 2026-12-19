@@ -19,7 +19,7 @@ const CONTROLLER = {
   email: "bulteninvesting@gmail.com",
 };
 
-const LAST_UPDATED = "18 Aralık 2026";
+const LAST_UPDATED = "19 Aralık 2026";
 
 const contactLink = (
   <a href={`mailto:${CONTROLLER.email}`} className="text-blue-700 underline">
@@ -32,6 +32,7 @@ const SECTIONS = [
   ["veriler", "İşlenen kişisel veriler, amaçları ve hukuki sebepleri"],
   ["toplama", "Kişisel verilerin toplanma yöntemi"],
   ["aktarim", "Kişisel verilerin aktarılması"],
+  ["bildirimler", "Telefon ve tarayıcı bildirimleri"],
   ["yurt-disi", "Yurt dışına aktarım"],
   ["cerezler", "Çerezler ve tarayıcıda saklanan bilgiler"],
   ["saklama", "Saklama süreleri"],
@@ -194,7 +195,8 @@ export default function KvkkPage() {
         </li>
         <li>
           <strong>GitHub (Actions)</strong>: haberlerin toplandığı ve e-postaların gönderildiği
-          zamanlanmış işlerin çalıştırılması; gönderim sırasında e-posta adresiniz ve tercihleriniz.
+          zamanlanmış işlerin çalıştırılması; gönderim sırasında e-posta adresiniz ve tercihleriniz,
+          bildirimleri açtıysanız bildirim kaydınız.
         </li>
       </ul>
       <p>
@@ -223,15 +225,51 @@ export default function KvkkPage() {
         özeti (açık hâli değil) ve soru sayınız en çok 24 saat tutulup kendiliğinden silinir.
       </p>
 
-      <h2 id="yurt-disi">5. Yurt dışına aktarım</h2>
+      <h2 id="bildirimler">5. Telefon ve tarayıcı bildirimleri</h2>
+      <p>
+        Siteyi telefonunuza kurup ya da tarayıcınızda{" "}
+        <Link href="/uygulama" className="text-blue-700 underline">
+          &quot;Bildirimleri aç&quot;
+        </Link>{" "}
+        düğmesine basıp izin verdiğinizde, piyasayı çok etkileyebilecek (&quot;Çok önemli&quot;)
+        haberler için cihazınıza anlık bildirim gönderilir. Bu hizmet isteğe bağlıdır ve üyelik
+        gerektirmez.
+      </p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          <strong>İşlenen veriler:</strong> tarayıcınızın bildirim için oluşturduğu adres (push
+          adresi) ve bildirimlerin şifrelenmesini sağlayan anahtarlar, kaydın oluşturulma ve son
+          bildirim tarihleri. Adınız, e-posta adresiniz veya IP adresiniz bu kayıtla birlikte
+          saklanmaz ve kayıt üyelik hesabınızla ilişkilendirilmez.
+        </li>
+        <li>
+          <strong>Amaç ve hukuki sebep:</strong> istediğiniz bildirimlerin cihazınıza iletilmesi;
+          açık rızanız (m. 5/1), yani tarayıcınızın sorduğu bildirim iznini vermeniz.
+        </li>
+        <li>
+          <strong>Aktarım:</strong> bildirim, tarayıcınızın kendi bildirim servisi üzerinden
+          iletilir: Chrome, Edge, Samsung Internet ve Android için Google (Firebase Cloud
+          Messaging), iPhone, iPad ve Safari için Apple, Firefox için Mozilla, Windows için
+          Microsoft. Bu servislere yalnızca bildirimin şifrelenmiş içeriği (haber başlığı ve kısa
+          özet) ve push adresiniz iletilir.
+        </li>
+        <li>
+          <strong>Saklama ve geri alma:</strong> kayıt, bildirimleri kapatana kadar saklanır.
+          &quot;Bildirimleri kapat&quot; düğmesine bastığınızda, tarayıcı ya da telefon ayarlarından
+          izni kaldırdığınızda veya uygulamayı sildiğinizde kayıt silinir (izin kaldırıldığında
+          bildirim servisi adresin geçersiz olduğunu bildirir ve kayıt ilk gönderimde silinir).
+        </li>
+      </ul>
+
+      <h2 id="yurt-disi">6. Yurt dışına aktarım</h2>
       <p>
         Yukarıdaki hizmet sağlayıcıların bir kısmının merkezi veya sunucuları yurt dışındadır
-        (Google, Vercel ve GitHub için ağırlıklı olarak ABD; Neon ve Upstash için Almanya). Bu
-        nedenle kişisel verileriniz, KVKK m. 9&apos;da öngörülen usul ve güvencelere uygun olarak
-        yurt dışına aktarılabilir.
+        (Google, Vercel ve GitHub için ağırlıklı olarak ABD; Neon ve Upstash için Almanya; bildirim
+        servisleri için Google, Apple, Mozilla ve Microsoft). Bu nedenle kişisel verileriniz, KVKK
+        m. 9&apos;da öngörülen usul ve güvencelere uygun olarak yurt dışına aktarılabilir.
       </p>
 
-      <h2 id="cerezler">6. Çerezler ve tarayıcıda saklanan bilgiler</h2>
+      <h2 id="cerezler">7. Çerezler ve tarayıcıda saklanan bilgiler</h2>
       <p>Sitemizde yalnızca sitenin çalışması için zorunlu olan çerez ve kayıtlar kullanılır:</p>
       <ul className="list-disc space-y-1 pl-5">
         <li>
@@ -241,6 +279,15 @@ export default function KvkkPage() {
         <li>
           <strong>Tema tercihi</strong> (tarayıcı belleği): açık veya koyu temayı seçtiyseniz bu
           tercih yalnızca kendi tarayıcınızda tutulur, sunucularımıza gönderilmez.
+        </li>
+        <li>
+          <strong>Kurulum şeridi</strong> (tarayıcı belleği): ana sayfadaki &quot;telefonuna
+          kur&quot; şeridini kapattığınızda bu tercih yalnızca kendi tarayıcınızda tutulur.
+        </li>
+        <li>
+          <strong>Service worker</strong>: siteyi uygulama gibi kurabilmeniz ve bildirimlerin
+          gösterilebilmesi için tarayıcınıza küçük bir betik kaydedilir. Sayfaları veya kişisel
+          bilgilerinizi saklamaz.
         </li>
       </ul>
       <p>
@@ -256,7 +303,7 @@ export default function KvkkPage() {
         elverişli olmadığından kişisel veri değildir.
       </p>
 
-      <h2 id="saklama">7. Saklama süreleri</h2>
+      <h2 id="saklama">8. Saklama süreleri</h2>
       <ul className="list-disc space-y-1 pl-5">
         <li>
           Üyelik ve tercih verileriniz, üyeliğiniz devam ettiği sürece saklanır. Hesabınızın
@@ -282,7 +329,7 @@ export default function KvkkPage() {
         getirilir.
       </p>
 
-      <h2 id="haklar">8. KVKK m. 11 kapsamındaki haklarınız</h2>
+      <h2 id="haklar">9. KVKK m. 11 kapsamındaki haklarınız</h2>
       <p>Veri sorumlusuna başvurarak:</p>
       <ol className="list-[lower-alpha] space-y-1 pl-5">
         <li>kişisel verilerinizin işlenip işlenmediğini öğrenme,</li>
@@ -315,7 +362,7 @@ export default function KvkkPage() {
         çıkabilirsiniz.
       </p>
 
-      <h2 id="basvuru">9. Başvuru yolu</h2>
+      <h2 id="basvuru">10. Başvuru yolu</h2>
       <p>
         Haklarınıza ilişkin taleplerinizi, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ
         uyarınca, sitemizde kayıtlı e-posta adresinizden {contactLink} adresine e-posta göndererek

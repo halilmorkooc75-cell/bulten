@@ -20,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: siteUrl("/ai-tarihi"), changeFrequency: "yearly" },
     { url: siteUrl("/hakkinda"), changeFrequency: "yearly" },
     { url: siteUrl("/kvkk"), changeFrequency: "yearly" },
+    { url: siteUrl("/uygulama"), changeFrequency: "yearly" },
     ...COMPANIES.map((company) => ({
       url: siteUrl(`/sirketler/${company.slug}`),
       changeFrequency: "weekly" as const,

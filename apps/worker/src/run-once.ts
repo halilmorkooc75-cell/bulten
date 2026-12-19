@@ -17,6 +17,7 @@ import { env } from "./env";
 import { fetchSource } from "./jobs/ingest";
 import { writeIssueIntro } from "./pipeline/intro";
 import { sendInstantAlerts } from "./pipeline/send-instant";
+import { createWebPushSender, sendPushAlerts } from "./pipeline/send-push";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
 import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize";
 import { publishWithoutSummary, upgradeFallbackSummaries } from "./pipeline/fallback";
@@ -283,6 +284,19 @@ async function sendInstant() {
   );
 }
 
+/** "Çok önemli" haberleri bildirime izin veren telefon ve tarayıcılara gönderir. */
+async function sendPush() {
+  const sender = await createWebPushSender(db, env.SITE_URL);
+  const report = await sendPushAlerts(db, sender, { siteUrl: env.SITE_URL });
+  if (report.stories > 0 || report.removed > 0) {
+    console.log(
+      `[push] ${report.stories} "Çok önemli" haber, ${report.sent} bildirim` +
+        (report.failed ? `, ${report.failed} başarısız` : "") +
+        (report.removed ? `, ${report.removed} geçersiz kayıt silindi` : ""),
+    );
+  }
+}
+
 /** Halka açık AI şirketlerinin yıllık bilançoları (SEC); haftada bir yenilenir. */
 async function companyFinancials() {
   const report = await refreshCompanyFinancials(db);
@@ -308,6 +322,7 @@ try {
   await step("toplama", ingest);
   await step("özetleme", summarize);
   await step("akış güvencesi", keepFeedFlowing);
+  await step("anlık bildirimler", sendPush);
   await step("anlık e-postalar", sendInstant);
   await step("şirket bilançoları", companyFinancials);
   await step("şirket raporları", companyReports);
