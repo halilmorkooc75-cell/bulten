@@ -58,6 +58,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Sesli bülten: Microsoft Edge'in ücretsiz Türkçe kadın sesi (anahtar gerekmez).
+      # Kurulamazsa worker çalışmaya devam eder, yalnız sesli bülten sonraki çalışmaya kalır.
+      - name: Sesli bülten aracını kur
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          pipx install edge-tts
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       # Veritabanı tablolarını günceller, kaynak listesini ve editörü ekler (tekrar çalışması güvenli).
       - run: pnpm db:release
       - uses: actions/cache@v4

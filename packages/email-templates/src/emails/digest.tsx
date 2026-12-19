@@ -36,6 +36,8 @@ export interface DigestEmailProps {
   stocks?: DigestStockMove[];
   models?: DigestModelLaunch[];
   calendarUrl?: string;
+  /** Günün sesli bülteni hazırsa dinleme sayfası. */
+  podcastUrl?: string | null;
   unsubscribeUrl: string;
   preferencesUrl: string;
 }
@@ -81,6 +83,7 @@ export function DigestEmail({
   stocks = [],
   models = [],
   calendarUrl,
+  podcastUrl,
   unsubscribeUrl,
   preferencesUrl,
 }: DigestEmailProps) {
@@ -125,6 +128,13 @@ export function DigestEmail({
       {kind === "daily" && (
         <Text style={{ ...muted, fontSize: 14, margin: 0 }}>
           Son 24 saatin en önemli {stories.length} haberi.
+        </Text>
+      )}
+      {kind === "daily" && podcastUrl && (
+        <Text style={{ fontSize: 15, margin: "8px 0 0" }}>
+          <Link href={podcastUrl} style={{ color: brand.colors.accent, fontWeight: 600 }}>
+            🎧 Bu haberleri sesli dinleyin
+          </Link>
         </Text>
       )}
 
