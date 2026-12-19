@@ -15,6 +15,55 @@ export const CATEGORY_SEED: NewTag[] = [
 ];
 
 /**
+ * Genel teknoloji/haber beslemelerinde yalnızca başlığında bunlardan biri geçen
+ * haberler alınır (tam kelime, büyük/küçük harf fark etmez). Yapay zekâ dışı
+ * haberler özetlenip ücretsiz Gemini kotasını harcamasın diye.
+ */
+export const AI_TITLE_KEYWORDS = [
+  "AI",
+  "A.I.",
+  "AGI",
+  "artificial intelligence",
+  "generative",
+  "LLM",
+  "LLMs",
+  "large language model",
+  "language model",
+  "chatbot",
+  "chatbots",
+  "GPT",
+  "ChatGPT",
+  "machine learning",
+  "deep learning",
+  "neural",
+  "OpenAI",
+  "Anthropic",
+  "Claude",
+  "Gemini",
+  "DeepSeek",
+  "Qwen",
+  "Kimi",
+  "Ernie",
+  "Doubao",
+  "Hunyuan",
+  "Zhipu",
+  "MiniMax",
+  "HyperCLOVA",
+  "Exaone",
+  "Sarvam",
+  "Sakana",
+  "Nvidia",
+  "GPU",
+  "GPUs",
+  "HBM",
+  "humanoid",
+  "robotics",
+];
+
+/** Asya kaynakları: yalnızca son 36 saatin yapay zekâ başlıklı haberleri. */
+const ASIA_FILTER = { keywords: AI_TITLE_KEYWORDS, maxAgeHours: 36 };
+
+/**
  * Başlangıç kaynak listesi. Adresler Aralık 2026'da gerçek isteklerle denendi;
  * çalışmayanlar `isActive: false` ile kapalı başlar.
  */
@@ -116,6 +165,116 @@ export const SOURCE_SEED: NewSource[] = [
     type: "rss",
     url: "https://simonwillison.net/atom/everything/",
     trustScore: 75,
+  },
+  // Asya: Türkiye sabahı ve hafta sonu akış boş kalmasın diye (Çin, Japonya,
+  // Kore, Tayvan, Hindistan, Güneydoğu Asya). Hepsi İngilizce; Aralık 2026'da
+  // gerçek isteklerle denendi. Nikkei Asia (tarihsiz, genel haber), Yonhap ve
+  // KrASIA (404), CGTN (403) eklenmedi.
+  {
+    slug: "qwen-blog",
+    name: "Qwen Blog (Alibaba)",
+    type: "rss",
+    url: "https://qwenlm.github.io/blog/index.xml",
+    trustScore: 85,
+    config: { maxAgeHours: 36 },
+  },
+  {
+    slug: "scmp-tech",
+    name: "South China Morning Post: Tech",
+    type: "rss",
+    url: "https://www.scmp.com/rss/36/feed",
+    trustScore: 75,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "technode",
+    name: "TechNode",
+    type: "rss",
+    url: "https://technode.com/feed/",
+    trustScore: 65,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "pandaily",
+    name: "Pandaily",
+    type: "rss",
+    url: "https://pandaily.com/feed/",
+    trustScore: 60,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "digitimes-asia",
+    name: "DIGITIMES Asia",
+    type: "rss",
+    url: "https://www.digitimes.com/rss/daily.xml",
+    trustScore: 70,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "japan-times",
+    name: "The Japan Times",
+    type: "rss",
+    url: "https://www.japantimes.co.jp/feed/",
+    trustScore: 70,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "korea-herald-business",
+    name: "The Korea Herald: Business",
+    type: "rss",
+    url: "https://www.koreaherald.com/rss/kh_Business",
+    trustScore: 70,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "the-elec",
+    name: "The Elec (Kore)",
+    type: "rss",
+    url: "https://www.thelec.net/rss/allArticle.xml",
+    trustScore: 60,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "businesskorea",
+    name: "BusinessKorea",
+    type: "rss",
+    url: "https://www.businesskorea.co.kr/rss/allArticle.xml",
+    trustScore: 60,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "tech-in-asia",
+    name: "Tech in Asia",
+    type: "rss",
+    url: "https://www.techinasia.com/feed",
+    trustScore: 65,
+    config: ASIA_FILTER,
+    // Tarayıcıya açık ama worker isteğine 403 veriyor (Aralık 2026); panelden açılabilir.
+    isActive: false,
+  },
+  {
+    slug: "e27",
+    name: "e27 (Güneydoğu Asya)",
+    type: "rss",
+    url: "https://e27.co/index_wp.php/feed/",
+    trustScore: 55,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "analytics-india-magazine",
+    name: "Analytics India Magazine",
+    type: "rss",
+    url: "https://analyticsindiamag.com/feed/",
+    trustScore: 65,
+    config: ASIA_FILTER,
+  },
+  {
+    slug: "inc42",
+    name: "Inc42 (Hindistan)",
+    type: "rss",
+    url: "https://inc42.com/feed/",
+    trustScore: 60,
+    config: ASIA_FILTER,
   },
   // Topluluk ve araştırma akışları
   {

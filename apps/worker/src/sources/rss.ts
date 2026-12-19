@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { z } from "zod";
 import { fetchText } from "./http";
 import type { FetchedItem, SourceAdapter } from "./types";
 
@@ -74,11 +75,48 @@ export function parseFeed(xml: string): FetchedItem[] {
   return items;
 }
 
+const configSchema = z.object({
+  /**
+   * Genel teknoloji/haber beslemeleri için: yalnızca başlığında bu kelimelerden
+   * biri geçen kayıtlar alınır. Böylece yapay zekâ dışı haberler özetlenmez ve
+   * ücretsiz Gemini kotası boşa harcanmaz. Boşsa beslemenin tamamı alınır.
+   */
+  keywords: z.array(z.string().min(1)).optional(),
+  /**
+   * Bundan eski kayıtlar alınmaz. Yeni eklenen bir kaynağın ilk çalışmada
+   * haftalık arşivini getirip akışı eski haberlerle doldurmasını önler.
+   */
+  maxAgeHours: z.number().positive().optional(),
+});
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Kelimeleri tam kelime olarak, büyük/küçük harf ayırmadan eşleyen tek bir desen. */
+export function keywordMatcher(keywords: string[]): (title: string) => boolean {
+  const pattern = new RegExp(
+    `(^|[^\\p{L}\\p{N}])(${keywords.map(escapeRegExp).join("|")})(?=$|[^\\p{L}\\p{N}])`,
+    "iu",
+  );
+  return (title) => pattern.test(title);
+}
+
 export const rssAdapter: SourceAdapter = async (source, ctx) => {
+  const config = configSchema.parse(source.config ?? {});
   const xml = await fetchText(
     ctx.fetch,
     source.url,
     "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8",
   );
-  return parseFeed(xml);
+  let items = parseFeed(xml);
+  if (config.maxAgeHours) {
+    const oldest = ctx.now.getTime() - config.maxAgeHours * 3_600_000;
+    items = items.filter((item) => !item.publishedAt || item.publishedAt.getTime() >= oldest);
+  }
+  if (config.keywords?.length) {
+    const matches = keywordMatcher(config.keywords);
+    items = items.filter((item) => matches(item.title));
+  }
+  return items;
 };
