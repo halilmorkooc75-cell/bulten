@@ -152,7 +152,18 @@ export default function KvkkPage() {
       <p>
         Bültenlerdeki haber özetleri yapay zekâ ile hazırlanır; ancak bu işlem yalnızca haber
         metinleri üzerinde yapılır. Kişisel verileriniz yapay zekâ hizmetlerine gönderilmez ve
-        hakkınızda otomatik karar verilmez ya da profil çıkarılmaz.
+        hakkınızda otomatik karar verilmez.
+      </p>
+      <p>
+        Giriş yaptığınızda açabileceğiniz &ldquo;Senin için&rdquo; sayfasındaki haber sırası; takip
+        ettiğiniz şirketler, hesabınızda seçtiğiniz konular ve yalnız kendi tarayıcınızda tutulan
+        okuma sayacı (bkz.{" "}
+        <a href="#cerezler" className="text-blue-700 underline">
+          Çerezler
+        </a>
+        ) kullanılarak, sayfayı her açtığınızda o an hesaplanır. Bu sıra veya bir ilgi profili
+        sunucularımızda saklanmaz, başka kimseyle paylaşılmaz ve size yalnızca hangi haberin önce
+        gösterileceğini belirler.
       </p>
 
       <h2 id="toplama">3. Kişisel verilerin toplanma yöntemi</h2>
@@ -283,6 +294,14 @@ export default function KvkkPage() {
         <li>
           <strong>Kurulum şeridi</strong> (tarayıcı belleği): ana sayfadaki &quot;telefonuna
           kur&quot; şeridini kapattığınızda bu tercih yalnızca kendi tarayıcınızda tutulur.
+        </li>
+        <li>
+          <strong>bulten_ilgi</strong> (işlevsel çerez, yalnız giriş yapan üyelerde): &ldquo;Senin
+          için&rdquo; sırası için açtığınız haberlerin yalnız kategorilerini ve kaçar kez okunduğunu
+          sayar (ör. &ldquo;donanım: 5&rdquo;). Hangi haberi okuduğunuz tutulmaz; çerez sunucumuza
+          yalnız sayfa açılırken gelir ve kaydedilmez. En fazla 180 gün saklanır, çıkış yaptığınızda
+          silinir. &ldquo;Senin için&rdquo; sayfasındaki &ldquo;Okuduğum konuları hatırla&rdquo;
+          kutusuyla kapatabilir ya da sıfırlayabilirsiniz.
         </li>
         <li>
           <strong>Service worker</strong>: siteyi uygulama gibi kurabilmeniz ve bildirimlerin

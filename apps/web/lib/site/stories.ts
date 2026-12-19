@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, gte, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { foldSearchText } from "@bulten/config/companies";
 import { schema, type Database } from "@bulten/database";
 
@@ -82,6 +82,20 @@ export async function listFeed(
     hasMore: rows.length > FEED_PAGE_SIZE,
     page,
   };
+}
+
+/** "Senin için" sırasının adayları: son günlerde yayınlanan haberler, en yeniden eskiye. */
+export async function listRecentStories(
+  db: Database,
+  options: { days?: number; limit?: number } = {},
+) {
+  const since = new Date(Date.now() - (options.days ?? 7) * 86_400_000);
+  return db.query.stories.findMany({
+    where: and(isPublic, gte(stories.publishedAt, since)),
+    orderBy: [desc(stories.publishedAt)],
+    limit: options.limit ?? 200,
+    with: cardRelations,
+  });
 }
 
 export async function getPublicStory(db: Database, slug: string) {
