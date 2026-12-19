@@ -13,6 +13,7 @@ const PAGE_NAMES: Record<string, string> = {
   "/kayit": "Kayıt",
   "/hesabim": "Hesabım",
   "/kvkk": "KVKK aydınlatma metni",
+  "/hakkinda": "Hakkında",
 };
 
 function pageLabel(page: TopPage): string {
