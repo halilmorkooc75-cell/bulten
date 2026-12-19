@@ -19,7 +19,7 @@ const CONTROLLER = {
   email: "bulteninvesting@gmail.com",
 };
 
-const LAST_UPDATED = "18 Aralık 2026";
+const LAST_UPDATED = "19 Aralık 2026";
 
 const contactLink = (
   <a href={`mailto:${CONTROLLER.email}`} className="text-blue-700 underline">
@@ -259,17 +259,25 @@ export default function KvkkPage() {
       <h2 id="saklama">7. Saklama süreleri</h2>
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          Üyelik ve tercih verileriniz, üyeliğiniz devam ettiği sürece saklanır. Hesabınızın
-          silinmesini istediğinizde gecikmeksizin silinir, yok edilir veya anonim hâle getirilir.
+          Üyelik ve tercih verileriniz, üyeliğiniz devam ettiği sürece saklanır.{" "}
+          <Link href="/hesabim#sil" className="text-blue-700 underline">
+            Hesabım
+          </Link>{" "}
+          sayfasındaki &ldquo;Hesabımı sil&rdquo; düğmesiyle hesabınızı istediğiniz an
+          silebilirsiniz. Şifrenizi girip onayladığınızda e-posta adresiniz, şifreniz, abonelik ve
+          konu tercihleriniz, takip ettiğiniz şirketler, açık oturumlarınız, e-posta onay ve
+          gönderim kayıtlarınız hemen ve kalıcı olarak silinir. Daha önce gönderdiğiniz haber
+          şikayetleri, haberin denetimi için hesabınızla bağı koparılarak (anonim hâlde) kalır.
         </li>
         <li>
           E-posta doğrulama ve giriş bağlantıları 1 saat, oturumlar en fazla 90 gün geçerlidir;
           süresi dolan kayıtlar işe yaramaz hâle gelir ve periyodik olarak temizlenir.
         </li>
         <li>
-          Abonelikten çıktığınızda size e-posta göndermeyi hemen durdururuz. E-posta onayınıza ve
-          çıkışınıza ilişkin kayıtlar, ilgili mevzuatın öngördüğü süre boyunca (onayın sona
-          ermesinden itibaren 3 yıl) ispat amacıyla saklanır.
+          Abonelikten çıktığınızda (hesabınızı silmeden) size e-posta göndermeyi hemen durdururuz.
+          E-posta onayınıza ve çıkışınıza ilişkin kayıtlar, ilgili mevzuatın öngördüğü süre boyunca
+          (onayın sona ermesinden itibaren 3 yıl) ispat amacıyla saklanır; hesabınızı silerseniz bu
+          kayıtlar da silinir.
         </li>
         <li>
           Bize yazdığınız e-postalar, talebiniz sonuçlandıktan sonra olası uyuşmazlıklar için
@@ -312,7 +320,8 @@ export default function KvkkPage() {
           Hesabım
         </Link>{" "}
         sayfasından değiştirebilir, her e-postanın altındaki bağlantıyla tek tıkla abonelikten
-        çıkabilirsiniz.
+        çıkabilir, aynı sayfadaki &ldquo;Hesabımı sil&rdquo; düğmesiyle hesabınızı ve tüm kişisel
+        verilerinizi kalıcı olarak silebilirsiniz.
       </p>
 
       <h2 id="basvuru">9. Başvuru yolu</h2>

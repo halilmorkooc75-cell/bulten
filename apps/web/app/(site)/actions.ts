@@ -15,6 +15,7 @@ import {
   activateMembership,
   cancelMembership,
   completeSignup,
+  deleteAccount,
   loginWithPassword,
   requestPasswordReset,
   requestSignup,
@@ -237,6 +238,23 @@ export async function cancelMembershipAction(): Promise<void> {
   if (!member) redirect("/giris");
   await cancelMembership(getDb(), member.id);
   redirect("/hesabim?durum=ayrildi");
+}
+
+/**
+ * "Hesabımı sil": şifre ve onay kutusu istenir; doğruysa tüm kişisel veriler
+ * silinir, çerez temizlenir ve kişi bilgi sayfasına gider.
+ */
+export async function deleteAccountAction(formData: FormData): Promise<void> {
+  const member = await getCurrentMember();
+  if (!member) redirect("/giris");
+  if (formData.get("confirm") !== "on") redirect("/hesabim?sil=onay#sil");
+  const password = String(formData.get("password") ?? "");
+  if (!password) redirect("/hesabim?sil=hatali#sil");
+
+  const result = await deleteAccount(getDb(), member.id, password);
+  if (!result.ok) redirect(`/hesabim?sil=${result.reason === "locked" ? "kilitli" : "hatali"}#sil`);
+  await endMemberSession();
+  redirect("/hesap-silindi");
 }
 
 /**
