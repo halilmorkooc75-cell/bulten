@@ -1,5 +1,5 @@
-/* Renkler Hakkında sayfasındaki virgül kutusuyla aynı: açıkta turkuaz zemin
-   üzerinde açık virgül, koyuda koyu turkuaz zemin üzerinde açık virgül. */
+/* Renkler Hakkında sayfasındaki virgül kutusuyla aynı: turkuaz zemin, açık
+   renk virgül ve yazı. */
 .hero {
   position: relative;
   display: grid;
@@ -16,12 +16,75 @@
 :global(.intro-seen) .hero {
   display: none;
 }
+.logo {
+  position: relative;
+  width: min(78vw, 620px);
+  aspect-ratio: 3575 / 929;
+}
+.logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/*
+ * Virgül son hâlinde yazının noktasının üstünde durur: başı noktayla aynı
+ * boyutta ve aynı yerde (nokta merkezi kutunun %95,1 / %81,3'ünde). Başta
+ * ekranın ortasına taşınmış ve 5 kat büyütülmüş hâlde belirir.
+ */
 .comma {
-  width: min(28vw, 24vh, 260px);
+  position: absolute;
+  left: 91.38%;
+  top: 68.09%;
+  width: 7.65%;
   aspect-ratio: 248 / 400;
   background: currentColor;
   mask: url("/hakkinda-virgul.png") center / contain no-repeat;
-  animation: appear 2.2s 0.2s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+  animation:
+    comma-in 1.8s 0.2s cubic-bezier(0.25, 0.6, 0.3, 1) both,
+    comma-move 1.7s 2.3s cubic-bezier(0.65, 0, 0.35, 1) both,
+    comma-out 0.35s 3.9s ease-out forwards;
+}
+.dot {
+  animation: show 0.35s 3.9s ease-out both;
+}
+.letters {
+  animation: letters-in 0.9s 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes comma-in {
+  from {
+    opacity: 0;
+    transform: translate(-590.9%, -88.1%) scale(4.6);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-590.9%, -88.1%) scale(5);
+  }
+}
+@keyframes comma-move {
+  from {
+    transform: translate(-590.9%, -88.1%) scale(5);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes comma-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes letters-in {
+  from {
+    opacity: 0;
+    transform: translateX(-160px);
+  }
 }
 .down {
   position: absolute;
@@ -37,25 +100,18 @@
   color: inherit;
   opacity: 0.85;
   cursor: pointer;
-  animation: rise 0.8s 2s both;
+  animation: rise 0.8s 4.1s both;
 }
 .down:hover {
   opacity: 1;
 }
 .down svg {
-  animation: nudge 1.6s 2.8s ease-in-out infinite;
+  animation: nudge 1.6s 4.9s ease-in-out infinite;
 }
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(16px);
-  }
-}
-/* Virgül yavaşça belirir: soluk ve hafif küçük başlar. */
-@keyframes appear {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
   }
 }
 @keyframes nudge {
@@ -64,17 +120,16 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .comma,
+  .comma {
+    display: none;
+  }
+  .dot,
+  .letters,
   .down,
   .down svg {
     animation: none;
   }
-  .comma {
-    animation: fade 1.6s both;
-  }
-}
-@keyframes fade {
-  from {
-    opacity: 0;
+  .logo {
+    animation: show 1.2s both;
   }
 }
