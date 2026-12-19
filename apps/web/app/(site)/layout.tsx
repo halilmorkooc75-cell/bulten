@@ -61,6 +61,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             <Link href="/bultenler" className="hover:text-gray-950">
               Bülten arşivi
             </Link>
+            <Link href="/sesli-bulten" className="hover:text-gray-950">
+              Sesli bülten
+            </Link>
             <Link href="/sirketler" className="hover:text-gray-950">
               AI şirketleri
             </Link>
@@ -133,6 +136,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
           </Link>
           <a href="/rss.xml" className="hover:underline">
             RSS
+          </a>
+          <a href="/sesli-bulten/rss.xml" className="hover:underline">
+            Podcast
           </a>
           <p className="w-full text-xs text-gray-500">
             Bu sitede yer alan hiçbir bilgi yatırım tavsiyesi değildir. Bu site yapay zekâ
