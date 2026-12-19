@@ -6,6 +6,7 @@ import {
   activateMembership,
   cancelMembership,
   completeSignup,
+  deleteAccount,
   deleteMemberSession,
   findSessionMember,
   loginWithPassword,
@@ -154,5 +155,42 @@ describe.skipIf(!databaseUrl)("ziyaretçi hesabı ve abonelik", () => {
 
     await deleteMemberSession(conn.db, token);
     expect(await findSessionMember(conn.db, token)).toBeNull();
+  });
+
+  it("hesabımı sil: yanlış şifrede silmez, doğru şifrede tüm kişisel veriyi siler", async () => {
+    const login = await loginWithPassword(conn.db, email, "yeni-sifre-456");
+    if (!login.ok) throw new Error("giriş bekleniyordu");
+    const token = login.session.sessionToken;
+    const member = (await findSessionMember(conn.db, token))!;
+    await conn.db.insert(schema.emailEvents).values({ subscriberId: member.id, type: "delivered" });
+    await requestPasswordReset(conn.db, email, tick());
+
+    expect(await deleteAccount(conn.db, member.id, "yanlis-sifre")).toEqual({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(await findSessionMember(conn.db, token)).not.toBeNull();
+
+    expect(await deleteAccount(conn.db, member.id, "yeni-sifre-456")).toEqual({ ok: true });
+    expect(await findSessionMember(conn.db, token)).toBeNull();
+    expect(
+      await conn.db.query.subscribers.findFirst({ where: eq(schema.subscribers.email, email) }),
+    ).toBeUndefined();
+    expect(
+      await conn.db.query.memberPasswords.findFirst({
+        where: eq(schema.memberPasswords.subscriberId, member.id),
+      }),
+    ).toBeUndefined();
+    expect(
+      await conn.db.query.emailEvents.findFirst({
+        where: eq(schema.emailEvents.subscriberId, member.id),
+      }),
+    ).toBeUndefined();
+    expect(
+      await conn.db.query.memberLoginTokens.findFirst({
+        where: eq(schema.memberLoginTokens.email, email),
+      }),
+    ).toBeUndefined();
+    expect((await loginWithPassword(conn.db, email, "yeni-sifre-456")).ok).toBe(false);
   });
 });
