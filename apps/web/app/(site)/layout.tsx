@@ -70,6 +70,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             <Link href="/takvim" className="hover:text-gray-950">
               Takvim
             </Link>
+            <Link href="/sozluk" className="hover:text-gray-950">
+              Sözlük
+            </Link>
             <Link href="/hakkinda" className="hover:text-gray-950">
               Hakkında
             </Link>

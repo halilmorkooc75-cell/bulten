@@ -102,7 +102,7 @@ export default async function StoryPage({ params }: Params) {
           />
         </h2>
         <p className="text-lg text-gray-900">
-          <Parallel tr={summary.whatHappened} en={en?.whatHappened} />
+          <Parallel tr={summary.whatHappened} en={en?.whatHappened} glossary />
         </p>
       </section>
       <section className="space-y-2">
@@ -115,7 +115,7 @@ export default async function StoryPage({ params }: Params) {
           />
         </h2>
         <p className="text-lg text-gray-900">
-          <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} />
+          <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} glossary />
         </p>
       </section>
       <AiInsight summary={summary} en={en} open />
