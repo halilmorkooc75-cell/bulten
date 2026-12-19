@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { EarningsEvent } from "@/lib/site/earnings";
 import { modelHistory, type Release } from "@/lib/site/model-history";
 
 const recent: readonly Release[] = [
@@ -91,14 +92,43 @@ export default function Calendar() {
   );
   const [chosen, setChosen] = useState("");
   const [company, setCompany] = useState("");
+  const [showModels, setShowModels] = useState(true);
+  const [showEarnings, setShowEarnings] = useState(true);
+  const [earnings, setEarnings] = useState<EarningsEvent[]>([]);
+  useEffect(() => {
+    fetch("/api/bilanco-takvimi")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: EarningsEvent[]) => setEarnings(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, []);
   const month = chosen || today.slice(0, 7);
   const start = new Date(month + "-01T00:00:00Z");
   const offset = (start.getUTCDay() + 6) % 7;
   const shift = (n: number) =>
     dateKey(new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + n, 1))).slice(0, 7);
   const days = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
-  const filtered = releases.filter((r) => !company || r[1] === company);
+  const filtered = showModels ? releases.filter((r) => !company || r[1] === company) : [];
   const rows = filtered.filter((r) => r[0].startsWith(month));
+  const earningsFiltered = showEarnings
+    ? earnings.filter((e) => !company || e.name === company)
+    : [];
+  const earningsRows = earningsFiltered.filter((e) => e.date.startsWith(month));
+  const upcoming = earningsFiltered.filter((e) => e.kind !== "reported" && e.date >= today);
+  const listedEarnings = [
+    ...upcoming,
+    ...earningsFiltered.filter((e) => e.kind === "reported").reverse(),
+  ];
+  const earningsLabel = (kind: EarningsEvent["kind"]) =>
+    kind === "reported"
+      ? t("Bilanço açıklandı", "Earnings released")
+      : kind === "confirmed"
+        ? t("Bilanço · resmî tarih", "Earnings · confirmed")
+        : t("Bilanço · tahmini", "Earnings · estimated");
+  const earningsStyle = (kind: EarningsEvent["kind"]) =>
+    "mt-1 block rounded border-l-2 p-1 text-[10px] font-bold leading-tight wrap-anywhere hover:underline sm:text-xs " +
+    (kind === "estimated"
+      ? "border-dashed border-amber-500 text-gray-600"
+      : "border-amber-500 bg-amber-50");
   const btn = "rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold hover:bg-gray-100";
   return (
     <section translate="no">
@@ -109,6 +139,12 @@ export default function Calendar() {
         {t(
           "GPT-2'den (2019) ve ChatGPT'den bu yana resmî duyurulardan seçilen çıkışlar. Kaynağı açmak için model adına dokunun.",
           "Releases from official announcements since GPT-2 (2019) and ChatGPT. Tap a model to open its source.",
+        )}
+      </p>
+      <p className="mt-1 text-sm text-gray-600">
+        {t(
+          'Sarı kutular halka açık şirketlerin bilanço açıklama günleridir. Geçmiş tarihler SEC\'e verilen sonuç bildiriminden (8-K) gelir; ileri tarihler şirket duyurduysa "resmî", duyurmadıysa geçen yılın aynı çeyreğine göre "tahmini" yazılır.',
+          'Yellow boxes are earnings dates of public companies. Past dates come from results filings to the SEC (8-K); future dates are marked "confirmed" when the company announced them, otherwise "estimated" from the same quarter last year.',
         )}
       </p>
       <div className="my-6 flex flex-wrap items-center gap-2">
@@ -136,26 +172,41 @@ export default function Calendar() {
         <button className={btn} onClick={() => setChosen("")}>
           {t("Bugün", "Today")}
         </button>
+        <label className={btn + " flex cursor-pointer items-center gap-2 sm:ml-auto"}>
+          <input
+            type="checkbox"
+            checked={showModels}
+            onChange={(e) => setShowModels(e.target.checked)}
+          />
+          {t("Model çıkışları", "Model releases")}
+        </label>
+        <label className={btn + " flex cursor-pointer items-center gap-2"}>
+          <input
+            type="checkbox"
+            checked={showEarnings}
+            onChange={(e) => setShowEarnings(e.target.checked)}
+          />
+          {t("Bilanço tarihleri", "Earnings dates")}
+        </label>
         <select
           aria-label={t("Şirket", "Company")}
-          className={btn + " bg-white sm:ml-auto"}
+          className={btn + " bg-white"}
           value={company}
           onChange={(e) => {
             const c = e.target.value;
             setCompany(c);
-            if (c)
-              setChosen(
-                releases
-                  .filter((r) => r[1] === c)
-                  .at(-1)![0]
-                  .slice(0, 7),
-              );
+            const last = releases.filter((r) => r[1] === c).at(-1)?.[0];
+            const next = earnings.find((e) => e.name === c && e.date >= today)?.date;
+            const month = (showModels && last) || next || last;
+            if (c && month) setChosen(month.slice(0, 7));
           }}
         >
           <option value="">{t("Tüm şirketler", "All companies")}</option>
-          {[...new Set(releases.map((r) => r[1]))].sort().map((c) => (
-            <option key={c}>{c}</option>
-          ))}
+          {[...new Set([...releases.map((r) => r[1]), ...earnings.map((e) => e.name)])]
+            .sort()
+            .map((c) => (
+              <option key={c}>{c}</option>
+            ))}
         </select>
       </div>
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-200">
@@ -199,11 +250,29 @@ export default function Calendar() {
                     {r[3]}
                   </a>
                 ))}
+              {earningsRows
+                .filter((e) => e.date === key)
+                .map((e) => (
+                  <a
+                    key={e.slug + e.kind}
+                    href={e.url}
+                    target={e.url.startsWith("/") ? undefined : "_blank"}
+                    rel="noreferrer"
+                    title={earningsLabel(e.kind)}
+                    className={earningsStyle(e.kind)}
+                  >
+                    <span className="hidden font-normal text-gray-600 sm:block">
+                      {earningsLabel(e.kind)}
+                    </span>
+                    {e.name}
+                    {e.kind === "estimated" && <span className="font-normal sm:hidden"> ~</span>}
+                  </a>
+                ))}
             </div>
           );
         })}
       </div>
-      {!rows.length && (
+      {!rows.length && !earningsRows.length && (
         <p className="my-4 text-sm text-gray-600">
           {t(
             "Bu ay için doğrulanmış bir kayıt yok.",
@@ -211,7 +280,53 @@ export default function Calendar() {
           )}
         </p>
       )}
-      <details className="mt-6" open={!rows.length}>
+      {showEarnings && (
+        <details className="mt-6" open={!!company}>
+          <summary className="cursor-pointer font-semibold">
+            {t("Bilanço tarihleri", "Earnings dates")} ({earningsFiltered.length})
+          </summary>
+          {!earnings.length && (
+            <p className="my-3 text-sm text-gray-600">
+              {t("Tarihler yükleniyor…", "Loading dates…")}
+            </p>
+          )}
+          {upcoming.length > 0 && (
+            <h3 className="mt-6 border-b-2 border-gray-300 py-2 text-lg font-bold">
+              {t("Yaklaşan", "Upcoming")}
+            </h3>
+          )}
+          {listedEarnings.map((e, i) => (
+            <div key={e.slug + e.date + e.kind}>
+              {e.kind === "reported" &&
+                (i === upcoming.length ||
+                  e.date.slice(0, 4) !== listedEarnings[i - 1]!.date.slice(0, 4)) && (
+                  <h3 className="mt-6 border-b-2 border-gray-300 py-2 text-lg font-bold">
+                    {e.date.slice(0, 4)}
+                  </h3>
+                )}
+              <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 py-3 text-sm">
+                <button
+                  className="tabular-nums text-gray-600 hover:underline"
+                  onClick={() => setChosen(e.date.slice(0, 7))}
+                >
+                  {e.date.split("-").reverse().join(".")}
+                </button>
+                <Link href={"/sirketler/" + e.slug}>{e.name}</Link>
+                <a
+                  className="font-semibold hover:underline sm:ml-auto"
+                  href={e.url}
+                  target={e.url.startsWith("/") ? undefined : "_blank"}
+                  rel="noreferrer"
+                >
+                  {earningsLabel(e.kind)}
+                  {e.url.startsWith("/") ? "" : " ↗"}
+                </a>
+              </div>
+            </div>
+          ))}
+        </details>
+      )}
+      <details className="mt-6" open={!rows.length && !earningsRows.length}>
         <summary className="cursor-pointer font-semibold">
           {t("Tüm çıkışlar", "All releases")} ({filtered.length})
         </summary>
