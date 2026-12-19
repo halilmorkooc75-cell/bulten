@@ -8,14 +8,77 @@
   color: var(--color-blue-600);
   animation: reveal 4.8s both;
 }
+:global(.intro-seen) .overlay {
+  display: none;
+}
 .stage {
   position: relative;
   width: min(100vw, 1100px, 170vh);
 }
 .network {
-  width: 100%;
-  display: block;
+  position: relative;
+  aspect-ratio: 2;
+  container-type: inline-size;
   animation: fade 0.57s 3.2s both;
+}
+.network svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* r = 7 birim; 900 birim = 100cqw */
+.node,
+.pulse {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  pointer-events: none;
+}
+.node {
+  width: 1.556cqw;
+  height: 1.556cqw;
+  margin: -0.778cqw 0 0 -0.778cqw;
+  opacity: 0.28;
+  animation:
+    light 0.24s var(--d) both,
+    beat 0.45s var(--d) ease-in-out;
+}
+.pulse {
+  width: 0.778cqw;
+  height: 0.778cqw;
+  margin: -0.389cqw 0 0 -0.389cqw;
+  opacity: 0;
+  animation: travel 0.54s var(--d) linear;
+}
+@keyframes light {
+  from {
+    opacity: 0.28;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes beat {
+  50% {
+    transform: scale(1.857);
+  }
+}
+@keyframes travel {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  6% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy));
+  }
 }
 .brand {
   position: absolute;
@@ -63,11 +126,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .network circle:has(animateMotion) {
+  .pulse {
     display: none;
   }
-  .network g circle {
-    r: 7px;
+  .node {
+    animation: light 0.24s var(--d) both;
   }
   .brand {
     animation: dissolve 0.55s 3.55s both;

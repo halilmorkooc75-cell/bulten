@@ -1,37 +1,68 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
+import { INTRO_STORAGE_KEY } from "./intro-script";
 import styles from "./network-intro.module.css";
 
 const sizes = [3, 6, 9, 7, 4, 1];
 const x = (i: number) => 105 + i * 138;
 const y = (i: number, j: number) => 225 + (j - (sizes[i]! - 1) / 2) * 37;
 const layers = sizes.map((n, i) => Array.from({ length: n }, (_, j) => ({ x: x(i), y: y(i, j) })));
+const step = 0.533;
 
-const introKey = "bulten:intro-seen";
+// Düğümler ve akan noktalar SVG içinde değil, ayrı HTML katmanında çizilir:
+// yalnızca transform/opacity ile canlandıkları için tarayıcı onları ekran
+// kartında oynatır, sayfa yüklenirken JavaScript meşgul olsa bile takılmaz.
+const at = (p: { x: number; y: number }) => ({ left: p.x / 9 + "%", top: p.y / 4.5 + "%" });
+const nodes = layers.flatMap((layer, i) =>
+  layer.map((p, j) => ({ key: i + "-" + j, style: { ...at(p), "--d": i * step + "s" } })),
+);
+const pulses = layers.flatMap((layer, i) =>
+  layer.flatMap((p, j) =>
+    (layers[i + 1] ?? []).flatMap((q, k) =>
+      (j + k) % 3 === 0
+        ? [
+            {
+              key: i + "-" + j + "-" + k,
+              style: {
+                ...at(p),
+                "--dx": (q.x - p.x) / 9 + "cqw",
+                "--dy": (q.y - p.y) / 9 + "cqw",
+                "--d": i * step + (j % 3) * 0.027 + "s",
+              },
+            },
+          ]
+        : [],
+    ),
+  ),
+);
+
 let seenInDocument = false;
 
 export function NetworkIntro() {
   const path = usePathname();
-  const [visible, setVisible] = useState(false);
+  // Sunucu da ana sayfada katmanı HTML'e koyar; böylece animasyon sayfa
+  // ilk çizildiği anda başlar, JavaScript yüklenmesini beklemez.
+  const [visible, setVisible] = useState(() => !seenInDocument && path === "/");
   useEffect(() => {
     if (seenInDocument) return;
     seenInDocument = true;
+    let seen = document.documentElement.classList.contains("intro-seen");
     try {
-      if (sessionStorage.getItem(introKey)) return;
-      sessionStorage.setItem(introKey, "1");
+      seen ||= !!sessionStorage.getItem(INTRO_STORAGE_KEY);
+      sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
     } catch {
       // Depolama kapalıysa bu belge içinde tekrar gösterme.
     }
-    // Haber bağlantısıyla başlayan oturumda sonradan açılış oynatma.
-    if (path === "/") setVisible(true);
-  }, [path]);
+    if (seen) setVisible(false);
+  }, []);
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => setVisible(false), 4800);
     return () => clearTimeout(timer);
   }, [visible]);
+  // Haber bağlantısıyla başlayan oturumda sonradan açılış oynatma.
   if (!visible || path !== "/") return null;
   return (
     <div
@@ -43,66 +74,45 @@ export function NetworkIntro() {
       }}
     >
       <div className={styles.stage}>
-        <svg className={styles.network} viewBox="0 0 900 450" fill="currentColor">
-          <defs>
-            <pattern id="intro-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="12" cy="12" r="1.2" opacity=".16" />
-            </pattern>
-          </defs>
-          <rect width="900" height="450" fill="url(#intro-grid)" />
-          {layers.map((layer, i) =>
-            layer.map((p, j) => (
-              <g key={i + "-" + j}>
-                {layers[i + 1]?.map((q, k) => (
-                  <g key={k}>
-                    <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="currentColor" opacity=".16" />
-                    {(j + k) % 3 === 0 && (
-                      <circle r="3.5" opacity="0">
-                        <animateMotion
-                          path={"M" + p.x + " " + p.y + " L" + q.x + " " + q.y}
-                          begin={i * 0.533 + (j % 3) * 0.027 + "s"}
-                          dur=".54s"
-                        />
-                        <animate
-                          attributeName="opacity"
-                          values="0;1;1;0"
-                          keyTimes="0;.06;.94;1"
-                          begin={i * 0.533 + (j % 3) * 0.027 + "s"}
-                          dur=".54s"
-                        />
-                      </circle>
-                    )}
-                  </g>
-                ))}
-                <circle cx={p.x} cy={p.y} r="7" opacity=".28">
-                  <animate
-                    attributeName="opacity"
-                    from=".28"
-                    to="1"
-                    begin={i * 0.533 + "s"}
-                    dur=".24s"
-                    fill="freeze"
-                  />
-                  <animate attributeName="r" values="7;13;7" begin={i * 0.533 + "s"} dur=".45s" />
-                </circle>
-              </g>
-            )),
-          )}
-          <g fontSize="20" textAnchor="middle" fontWeight="600">
-            <text x="105" y="337" className="copy-tr">
-              Girdi
-            </text>
-            <text x="105" y="337" className="copy-en">
-              Input
-            </text>
-            <text x="795" y="295" className="copy-tr">
-              Çıktı
-            </text>
-            <text x="795" y="295" className="copy-en">
-              Output
-            </text>
-          </g>
-        </svg>
+        <div className={styles.network}>
+          <svg viewBox="0 0 900 450" fill="currentColor">
+            <defs>
+              <pattern id="intro-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <circle cx="12" cy="12" r="1.2" opacity=".16" />
+              </pattern>
+            </defs>
+            <rect width="900" height="450" fill="url(#intro-grid)" />
+            <g stroke="currentColor" opacity=".16">
+              {layers.map((layer, i) =>
+                layer.map((p, j) =>
+                  layers[i + 1]?.map((q, k) => (
+                    <line key={i + "-" + j + "-" + k} x1={p.x} y1={p.y} x2={q.x} y2={q.y} />
+                  )),
+                ),
+              )}
+            </g>
+            <g fontSize="20" textAnchor="middle" fontWeight="600">
+              <text x="105" y="337" className="copy-tr">
+                Girdi
+              </text>
+              <text x="105" y="337" className="copy-en">
+                Input
+              </text>
+              <text x="795" y="295" className="copy-tr">
+                Çıktı
+              </text>
+              <text x="795" y="295" className="copy-en">
+                Output
+              </text>
+            </g>
+          </svg>
+          {pulses.map((p) => (
+            <span key={p.key} className={styles.pulse} style={p.style as CSSProperties} />
+          ))}
+          {nodes.map((n) => (
+            <span key={n.key} className={styles.node} style={n.style as CSSProperties} />
+          ))}
+        </div>
         <div className={styles.brand}>
           <img src="/logo-yazi.svg" alt="" width="286" height="74" className="dark:hidden" />
           <img
