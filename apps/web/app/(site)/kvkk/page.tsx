@@ -53,9 +53,9 @@ const DATA_ROWS: Row[] = [
   },
   {
     category: "Müşteri işlem",
-    data: "Anlık haber, günlük özet ve haftalık rapor tercihleri, seçtiğiniz konu ve kategori filtreleri, takip ettiğiniz şirketler, abonelik başlangıç ve bitiş tarihleri, size gönderilen e-postaların gönderim kayıtları",
+    data: "Anlık haber, günlük özet ve haftalık rapor tercihleri, seçtiğiniz konu ve kategori filtreleri, takip ettiğiniz şirketler, sonra okumak için kaydettiğiniz haberler, abonelik başlangıç ve bitiş tarihleri, size gönderilen e-postaların gönderim kayıtları",
     purpose:
-      "Size yalnızca istediğiniz haberlerin gönderilmesi, aboneliğinizin ve takip listenizin yönetilmesi, aynı haberin size iki kez gönderilmemesi",
+      "Size yalnızca istediğiniz haberlerin gönderilmesi, aboneliğinizin, takip listenizin ve kaydettiğiniz haberlerin yönetilmesi, aynı haberin size iki kez gönderilmemesi",
     basis: "Üyelik sözleşmesinin ifası (m. 5/2-c)",
   },
   {
@@ -170,8 +170,8 @@ export default function KvkkPage() {
       <p>Kişisel verileriniz elektronik ortamda, otomatik yollarla şu şekillerde toplanır:</p>
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          kayıt, giriş, şifre yenileme ve hesap sayfasındaki formları doldurmanız ve şirket takip
-          düğmelerini kullanmanız,
+          kayıt, giriş, şifre yenileme ve hesap sayfasındaki formları doldurmanız, şirket takip ve
+          haber kaydetme düğmelerini kullanmanız,
         </li>
         <li>size gönderdiğimiz doğrulama ve giriş bağlantılarına tıklamanız,</li>
         <li>
@@ -331,9 +331,10 @@ export default function KvkkPage() {
           </Link>{" "}
           sayfasındaki &ldquo;Hesabımı sil&rdquo; düğmesiyle hesabınızı istediğiniz an
           silebilirsiniz. Şifrenizi girip onayladığınızda e-posta adresiniz, şifreniz, abonelik ve
-          konu tercihleriniz, takip ettiğiniz şirketler, açık oturumlarınız, e-posta onay ve
-          gönderim kayıtlarınız hemen ve kalıcı olarak silinir. Daha önce gönderdiğiniz haber
-          şikayetleri, haberin denetimi için hesabınızla bağı koparılarak (anonim hâlde) kalır.
+          konu tercihleriniz, takip ettiğiniz şirketler, kaydettiğiniz haberler, açık oturumlarınız,
+          e-posta onay ve gönderim kayıtlarınız hemen ve kalıcı olarak silinir. Daha önce
+          gönderdiğiniz haber şikayetleri, haberin denetimi için hesabınızla bağı koparılarak
+          (anonim hâlde) kalır.
         </li>
         <li>
           E-posta doğrulama ve giriş bağlantıları 1 saat, oturumlar en fazla 90 gün geçerlidir;
@@ -380,8 +381,8 @@ export default function KvkkPage() {
       </ol>
       <p>haklarına sahipsiniz.</p>
       <p>
-        Bazı işlemleri başvuru yapmadan kendiniz de yapabilirsiniz: Haber tercihlerinizi ve takip
-        ettiğiniz şirketleri{" "}
+        Bazı işlemleri başvuru yapmadan kendiniz de yapabilirsiniz: Haber tercihlerinizi, takip
+        ettiğiniz şirketleri ve kaydettiğiniz haberleri{" "}
         <Link href="/hesabim" className="text-blue-700 underline">
           Hesabım
         </Link>{" "}

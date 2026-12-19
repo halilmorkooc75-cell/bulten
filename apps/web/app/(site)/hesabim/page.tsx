@@ -7,7 +7,7 @@ import { StoryCard } from "@/components/site/story-card";
 import { TopicPicker } from "@/components/site/topic-picker";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
-import { listPublicCategories, listStoriesMentioning } from "@/lib/site/stories";
+import { listPublicCategories, listSavedStories, listStoriesMentioning } from "@/lib/site/stories";
 import {
   cancelMembershipAction,
   deleteAccountAction,
@@ -68,13 +68,18 @@ export default async function AccountPage({
     .map((slug) => getCompany(slug))
     .filter((company): company is Company => !!company);
   const db = getDb();
-  const [allCategories, followedNews] = await Promise.all([
+  const [allCategories, followedNews, savedNews] = await Promise.all([
     listPublicCategories(db),
     listStoriesMentioning(
       db,
       followed.flatMap((company) => company.aliases),
       8,
     ),
+    // Tablo henüz oluşmadıysa sayfa düşmesin; liste boş görünür.
+    listSavedStories(db, member.id).catch((error: unknown) => {
+      console.error("[kaydet] kaydedilenler okunamadı", error);
+      return [];
+    }),
   ]);
   const categories = allCategories.map(({ slug, name }) => ({ slug, name }));
 
@@ -170,6 +175,27 @@ export default async function AccountPage({
             {active ? "Kaydet" : "Abone ol"}
           </button>
         </form>
+      </section>
+
+      <section id="kaydedilenler" className="space-y-3 rounded-xl p-6 ring-1 ring-gray-200">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 className="font-semibold">Kaydedilenler</h2>
+          {savedNews.length > 0 && (
+            <span className="text-sm text-gray-500">{savedNews.length} haber</span>
+          )}
+        </div>
+        {savedNews.length === 0 ? (
+          <p className="text-sm text-gray-700">
+            Henüz haber kaydetmediniz. Bir haberin altındaki &quot;Kaydet&quot; düğmesine basın;
+            sonra okumak için burada toplansın.
+          </p>
+        ) : (
+          <div className="divide-y divide-gray-100">
+            {savedNews.map((story) => (
+              <StoryCard key={story.id} story={story} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="space-y-4 rounded-xl p-6 ring-1 ring-gray-200">
@@ -275,8 +301,8 @@ export default async function AccountPage({
         <h2 className="font-semibold">Hesabımı sil</h2>
         <p className="text-sm text-gray-700">
           Hesabınızı silerseniz e-posta adresiniz, şifreniz, abonelik ve konu tercihleriniz, takip
-          ettiğiniz şirketler ve e-posta kayıtlarınız kalıcı olarak silinir; size bir daha e-posta
-          gönderilmez. Bu işlem geri alınamaz. Ayrıntılar{" "}
+          ettiğiniz şirketler, kaydettiğiniz haberler ve e-posta kayıtlarınız kalıcı olarak silinir;
+          size bir daha e-posta gönderilmez. Bu işlem geri alınamaz. Ayrıntılar{" "}
           <Link href="/kvkk#saklama" className="underline">
             aydınlatma metninde
           </Link>
