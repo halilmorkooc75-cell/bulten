@@ -76,12 +76,6 @@ export function NetworkIntro() {
       <div className={styles.stage}>
         <div className={styles.network}>
           <svg viewBox="0 0 900 450" fill="currentColor">
-            <defs>
-              <pattern id="intro-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-                <circle cx="12" cy="12" r="1.2" opacity=".16" />
-              </pattern>
-            </defs>
-            <rect width="900" height="450" fill="url(#intro-grid)" />
             <g stroke="currentColor" opacity=".16">
               {layers.map((layer, i) =>
                 layer.map((p, j) =>
