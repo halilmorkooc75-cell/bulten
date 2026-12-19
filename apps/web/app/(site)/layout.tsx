@@ -1,3 +1,4 @@
+import { InstallBanner, PwaSetup } from "@/components/site/app-install";
 import { NetworkIntro } from "@/components/site/network-intro";
 import { SiteSpeaker } from "@/components/site/selection-speaker";
 import { LanguageToggle } from "@/components/site/language-toggle";
@@ -32,6 +33,7 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
 `}</style>
       <NetworkIntro />
       <PageViewTracker />
+      <PwaSetup />
       <SiteSpeaker />
       <div aria-hidden="true" className="site-watermark" />
       <header className="border-b border-gray-200">
@@ -105,7 +107,10 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
           </div>
         </div>
       </header>
-      <main className="site-main mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
+      <main className="site-main mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+        <InstallBanner />
+        {children}
+      </main>
       <footer className="border-t border-gray-200">
         <div className="mx-auto flex max-w-5xl flex-wrap gap-x-6 gap-y-2 px-6 py-6 text-sm text-gray-500">
           <span>
@@ -113,6 +118,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
           </span>
           <Link href="/hakkinda" className="hover:underline">
             Hakkında
+          </Link>
+          <Link href="/uygulama" className="hover:underline">
+            Telefona kur
           </Link>
           <Link href="/kvkk" className="hover:underline">
             KVKK aydınlatma metni

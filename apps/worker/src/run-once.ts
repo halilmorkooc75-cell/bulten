@@ -19,6 +19,7 @@ import { writeIssueIntro } from "./pipeline/intro";
 import { fetchWeeklyStockMoves } from "./companies/stocks";
 import { sendDueDigests } from "./pipeline/send-digest";
 import { sendInstantAlerts } from "./pipeline/send-instant";
+import { createWebPushSender, sendPushAlerts } from "./pipeline/send-push";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
 import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize";
 import { publishWithoutSummary, upgradeFallbackSummaries } from "./pipeline/fallback";
@@ -285,6 +286,19 @@ async function sendInstant() {
   );
 }
 
+/** "Çok önemli" haberleri bildirime izin veren telefon ve tarayıcılara gönderir. */
+async function sendPush() {
+  const sender = await createWebPushSender(db, env.SITE_URL);
+  const report = await sendPushAlerts(db, sender, { siteUrl: env.SITE_URL });
+  if (report.stories > 0 || report.removed > 0) {
+    console.log(
+      `[push] ${report.stories} "Çok önemli" haber, ${report.sent} bildirim` +
+        (report.failed ? `, ${report.failed} başarısız` : "") +
+        (report.removed ? `, ${report.removed} geçersiz kayıt silindi` : ""),
+    );
+  }
+}
+
 /**
  * Gmail'in günde ~500 e-posta sınırı anlık e-postalarla paylaşılır: özet
  * e-postaları son 24 saatte en çok bu kadar (kalanlar sonraki çalışmada).
@@ -336,6 +350,7 @@ try {
   await step("toplama", ingest);
   await step("özetleme", summarize);
   await step("akış güvencesi", keepFeedFlowing);
+  await step("anlık bildirimler", sendPush);
   await step("anlık e-postalar", sendInstant);
   await step("özet e-postaları", sendDigests);
   await step("şirket bilançoları", companyFinancials);
