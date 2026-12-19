@@ -38,6 +38,11 @@ export default async function CompaniesPage() {
           CEO&apos;sunu, yönetim kadrosunu, yatırımcılarını, hedeflerini ve halka açıksa son 5
           yıllık bilançosunu görebilirsiniz.
         </p>
+        <p className="text-sm">
+          <Link href="/hisse-panosu" className="font-semibold text-blue-700 hover:underline">
+            Halka açık şirketlerin bugünkü hisse değişimleri: AI hisse panosu →
+          </Link>
+        </p>
       </header>
       {GROUPS.map((group) => {
         const companies = COMPANIES.filter(group.filter);

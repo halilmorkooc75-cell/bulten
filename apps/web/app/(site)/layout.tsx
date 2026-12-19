@@ -64,6 +64,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             <Link href="/sirketler" className="hover:text-gray-950">
               AI şirketleri
             </Link>
+            <Link href="/hisse-panosu" className="hover:text-gray-950">
+              Hisse panosu
+            </Link>
             <Link href="/ai-tarihi" className="hover:text-gray-950">
               AI tarihi
             </Link>

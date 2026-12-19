@@ -17,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: siteUrl("/"), changeFrequency: "hourly", priority: 1 },
     { url: siteUrl("/bultenler"), changeFrequency: "weekly" },
     { url: siteUrl("/sirketler"), changeFrequency: "weekly" },
+    { url: siteUrl("/hisse-panosu"), changeFrequency: "hourly" },
     { url: siteUrl("/ai-tarihi"), changeFrequency: "yearly" },
     { url: siteUrl("/sozluk"), changeFrequency: "monthly" },
     { url: siteUrl("/hakkinda"), changeFrequency: "yearly" },
