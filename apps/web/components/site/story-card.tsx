@@ -4,6 +4,7 @@ import { aiSpeech, speechParts } from "@/lib/site/speech";
 import { formatDateTime, hostname } from "./format";
 import { GlossaryText } from "./glossary-text";
 import { SpeakSection } from "./listen-button";
+import { SaveButton } from "./save-button";
 import { ShareButtons } from "./share-buttons";
 
 export function CategoryPills({ story }: { story: Pick<FeedStory, "storyTags"> }) {
@@ -234,7 +235,10 @@ export function StoryCard({ story }: { story: FeedStory }) {
         )}
       </div>
       <SourceLine story={story} />
-      <ShareButtons path={`/haber/${story.slug}`} title={summary.title} compact />
+      <div className="flex flex-wrap items-center gap-3">
+        <SaveButton storyId={story.id} compact />
+        <ShareButtons path={`/haber/${story.slug}`} title={summary.title} compact />
+      </div>
     </article>
   );
 }

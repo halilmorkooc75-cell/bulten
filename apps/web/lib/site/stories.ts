@@ -249,3 +249,21 @@ export async function listStoriesMentioning(db: Database, aliases: string[], lim
   });
   return ids.flatMap((id) => rows.filter((row) => row.id === id));
 }
+
+/** Üyenin kaydettiği, hâlâ yayında olan haberler; en son kaydedilen önce. */
+export async function listSavedStories(db: Database, subscriberId: string, limit = 100) {
+  const saved = await db
+    .select({ id: schema.savedStories.storyId })
+    .from(schema.savedStories)
+    .innerJoin(stories, eq(schema.savedStories.storyId, stories.id))
+    .where(and(eq(schema.savedStories.subscriberId, subscriberId), isPublic))
+    .orderBy(desc(schema.savedStories.createdAt))
+    .limit(limit);
+  if (saved.length === 0) return [];
+  const ids = saved.map((s) => s.id);
+  const rows = await db.query.stories.findMany({
+    where: inArray(stories.id, ids),
+    with: cardRelations,
+  });
+  return ids.flatMap((id) => rows.filter((row) => row.id === id));
+}

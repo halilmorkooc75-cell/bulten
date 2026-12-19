@@ -8,6 +8,7 @@ import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { SpeakSection } from "@/components/site/listen-button";
 import { ReportStory } from "@/components/site/report-story";
+import { SaveButton } from "@/components/site/save-button";
 import { ShareButtons } from "@/components/site/share-buttons";
 import {
   Parallel,
@@ -98,7 +99,10 @@ export default async function StoryPage({ params }: Params) {
         </h1>
         <CategoryPills story={story} />
         <SourceLine story={story} size="base" />
-        <ShareButtons path={`/haber/${story.slug}`} title={summary.title} />
+        <div className="flex flex-wrap items-center gap-3">
+          <SaveButton storyId={story.id} />
+          <ShareButtons path={`/haber/${story.slug}`} title={summary.title} />
+        </div>
       </header>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
