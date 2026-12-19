@@ -70,6 +70,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             <Link href="/takvim" className="hover:text-gray-950">
               Takvim
             </Link>
+            <Link href="/hakkinda" className="hover:text-gray-950">
+              Hakkında
+            </Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <SiteSearch companies={COMPANY_SUGGESTIONS} logos={[...COMPANY_LOGOS]} />
@@ -101,12 +104,22 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
           <span>
             © {new Date().getFullYear()} {brand.name}
           </span>
+          <Link href="/hakkinda" className="hover:underline">
+            Hakkında
+          </Link>
           <Link href="/kvkk" className="hover:underline">
             KVKK aydınlatma metni
           </Link>
           <a href="/rss.xml" className="hover:underline">
             RSS
           </a>
+          <p className="w-full text-xs text-gray-500">
+            Bu sitede yer alan hiçbir bilgi yatırım tavsiyesi değildir. Bu site yapay zekâ
+            tarafından yapılmıştır.{" "}
+            <Link href="/hakkinda#yasal-uyari" className="underline">
+              Yasal uyarı
+            </Link>
+          </p>
         </div>
       </footer>
     </div>
