@@ -86,7 +86,7 @@ export async function renderIssue(
   });
 }
 
-/** Gönderim ilk başladığında o anki aktif haftalık aboneleri listeye yazar. */
+/** Gönderim ilk başladığında haftalık e-posta isteyen aktif aboneleri listeye yazar. */
 async function snapshotAudience(db: Database, issueId: string): Promise<void> {
   const [existing] = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -97,7 +97,7 @@ async function snapshotAudience(db: Database, issueId: string): Promise<void> {
   await db.execute(sql`
     insert into ${issueDeliveries} (issue_id, subscriber_id)
     select ${issueId}, ${subscribers.id} from ${subscribers}
-    where ${subscribers.status} = 'active' and ${subscribers.frequency} = 'weekly'
+    where ${subscribers.status} = 'active' and ${subscribers.weeklyReport} = true
     on conflict do nothing
   `);
 }

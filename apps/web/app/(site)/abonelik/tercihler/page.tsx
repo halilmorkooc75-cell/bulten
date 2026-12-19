@@ -73,6 +73,8 @@ export default async function PreferencesPage({
             frequency: subscriber.frequency,
             keywords: subscriber.keywords,
             categories: subscriber.categories,
+            dailyDigest: subscriber.dailyDigest,
+            weeklyReport: subscriber.weeklyReport,
           }}
         />
         <button className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">

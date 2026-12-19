@@ -71,13 +71,18 @@ function readNewPassword(formData: FormData): { password: string } | { error: st
 
 const MAIL_ERROR = "E-posta şu an gönderilemedi. Birkaç dakika sonra tekrar deneyin.";
 
-/** Formdaki haftalık/anlık seçimi ve konu filtresi. Bilinmeyen kategoriler atılır. */
+/** Formdaki anlık/günlük/haftalık seçimi ve konu filtresi. Bilinmeyen kategoriler atılır. */
 async function readPreferences(formData: FormData): Promise<Preferences> {
+  const digests = {
+    dailyDigest: formData.get("daily_digest") === "on",
+    weeklyReport: formData.get("weekly_report") === "on",
+  };
   if (formData.get("frequency") !== "instant") {
-    return { frequency: "weekly", keywords: [], categories: [] };
+    return { frequency: "weekly", keywords: [], categories: [], ...digests };
   }
   const known = new Set((await listPublicCategories(getDb())).map((tag) => tag.slug));
   return {
+    ...digests,
     frequency: "instant",
     keywords: parseKeywords(String(formData.get("keywords") ?? "")),
     categories: formData
@@ -228,7 +233,11 @@ export async function saveMembershipAction(formData: FormData): Promise<void> {
   if (member.status !== "active" && formData.get("consent") !== "on") {
     redirect("/hesabim?durum=onay-gerekli");
   }
-  await activateMembership(getDb(), member.id, await readPreferences(formData), await clientIp());
+  const preferences = await readPreferences(formData);
+  const choseNothing =
+    preferences.frequency !== "instant" && !preferences.dailyDigest && !preferences.weeklyReport;
+  if (choseNothing && member.companies.length === 0) redirect("/hesabim?durum=secim-gerekli");
+  await activateMembership(getDb(), member.id, preferences, await clientIp());
   redirect(`/hesabim?durum=${member.status === "active" ? "kaydedildi" : "abone-oldu"}`);
 }
 

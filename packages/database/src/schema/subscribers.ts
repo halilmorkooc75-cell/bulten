@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   inet,
@@ -43,6 +44,10 @@ export const subscribers = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Her sabah 08:00'de (TR) günün en önemli haberleri tek e-postada. */
+    dailyDigest: boolean("daily_digest").notNull().default(false),
+    /** Pazartesi sabahı haftalık AI raporu (haftanın özeti, hisseler, yeni modeller). */
+    weeklyReport: boolean("weekly_report").notNull().default(false),
     /** Çift onay linkindeki token; onaydan sonra silinir. */
     confirmToken: text("confirm_token"),
     confirmTokenExpiresAt: timestamp("confirm_token_expires_at", { withTimezone: true }),
@@ -142,5 +147,56 @@ export const instantDeliveries = pgTable(
     uniqueIndex("instant_deliveries_subscriber_story_key").on(t.subscriberId, t.storyId),
     index("instant_deliveries_story_idx").on(t.storyId),
     index("instant_deliveries_provider_message_idx").on(t.providerMessageId),
+  ],
+);
+
+/**
+ * Otomatik özet e-postaları: günlük özet (kind "daily", dönem "2026-12-19")
+ * ve haftalık AI raporu (kind "weekly", dönem o haftanın pazartesi tarihi).
+ * İçerik dönem başında bir kez çizilip saklanır; herkese aynı e-posta gider.
+ */
+export const digests = pgTable(
+  "digests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    periodKey: varchar("period_key", { length: 16 }).notNull(),
+    subject: text("subject").notNull(),
+    html: text("html").notNull(),
+    text: text("text").notNull(),
+    storyIds: uuid("story_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    createdAt: createdAt(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("digests_kind_period_key").on(t.kind, t.periodKey),
+    check("digests_kind_check", sql`${t.kind} in ('daily', 'weekly')`),
+  ],
+);
+
+/** Bir özet e-postasının bir aboneye gönderimi; aynı özet ikinci kez gitmez. */
+export const digestDeliveries = pgTable(
+  "digest_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    digestId: uuid("digest_id")
+      .notNull()
+      .references(() => digests.id, { onDelete: "cascade" }),
+    subscriberId: uuid("subscriber_id")
+      .notNull()
+      .references(() => subscribers.id, { onDelete: "cascade" }),
+    status: deliveryStatus("status").notNull().default("pending"),
+    providerMessageId: text("provider_message_id"),
+    error: text("error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("digest_deliveries_digest_subscriber_key").on(t.digestId, t.subscriberId),
+    index("digest_deliveries_digest_status_idx").on(t.digestId, t.status),
+    index("digest_deliveries_sent_at_idx").on(t.sentAt),
   ],
 );

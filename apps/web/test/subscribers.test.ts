@@ -116,7 +116,13 @@ describe.skipIf(!databaseUrl)("abonelik", () => {
     const email = newEmail();
     const result = await subscribe(conn.db, {
       email,
-      preferences: { frequency: "instant", keywords: ["chatgpt", "claude"], categories: ["llm"] },
+      preferences: {
+        frequency: "instant",
+        keywords: ["chatgpt", "claude"],
+        categories: ["llm"],
+        dailyDigest: false,
+        weeklyReport: false,
+      },
     });
     expect(result.action).toBe("send_confirmation");
     let saved = await row(email);
@@ -127,7 +133,13 @@ describe.skipIf(!databaseUrl)("abonelik", () => {
     // Onay beklerken formu yeniden dolduran kişinin son seçimi geçerli.
     await subscribe(conn.db, {
       email,
-      preferences: { frequency: "instant", keywords: ["gemini"], categories: [] },
+      preferences: {
+        frequency: "instant",
+        keywords: ["gemini"],
+        categories: [],
+        dailyDigest: false,
+        weeklyReport: false,
+      },
     });
     saved = await row(email);
     expect(saved?.keywords).toEqual(["gemini"]);
@@ -138,6 +150,8 @@ describe.skipIf(!databaseUrl)("abonelik", () => {
         frequency: "weekly",
         keywords: ["yok sayılır"],
         categories: ["llm"],
+        dailyDigest: false,
+        weeklyReport: false,
       }),
     ).toBe(true);
     saved = await row(email);
@@ -150,6 +164,8 @@ describe.skipIf(!databaseUrl)("abonelik", () => {
         frequency: "instant",
         keywords: [],
         categories: [],
+        dailyDigest: false,
+        weeklyReport: false,
       }),
     ).toBe(false);
     await unsubscribe(conn.db, token);
@@ -158,6 +174,8 @@ describe.skipIf(!databaseUrl)("abonelik", () => {
         frequency: "instant",
         keywords: [],
         categories: [],
+        dailyDigest: false,
+        weeklyReport: false,
       }),
     ).toBe(false);
   });

@@ -7,12 +7,24 @@ export async function countActiveSubscribers(db: Database): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(subscribers)
-    .where(and(eq(subscribers.status, "active"), eq(subscribers.frequency, "weekly")));
+    .where(and(eq(subscribers.status, "active"), eq(subscribers.weeklyReport, true)));
   return row?.count ?? 0;
 }
 
 export type SubscriberStatus = (typeof subscribers.$inferSelect)["status"];
 export type SubscriberFrequency = (typeof subscribers.$inferSelect)["frequency"];
+
+/** Abonenin aldığı e-postalar, panelde gösterilecek biçimde ("Anlık, Günlük özet"). */
+export function subscriptionLabel(
+  row: Pick<SubscriberRow, "frequency" | "dailyDigest" | "weeklyReport">,
+): string {
+  const parts = [
+    row.frequency === "instant" ? "Anlık" : null,
+    row.dailyDigest ? "Günlük özet" : null,
+    row.weeklyReport ? "Haftalık rapor" : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : "Yalnız şirket takibi";
+}
 
 /** Paneldeki sekmeler. "left": çıkan, adresi geri dönen ya da spam diyen. */
 export const SUBSCRIBER_VIEWS = ["all", "active", "pending", "left"] as const;
@@ -27,6 +39,8 @@ export interface SubscriberRow {
   email: string;
   status: SubscriberStatus;
   frequency: SubscriberFrequency;
+  dailyDigest: boolean;
+  weeklyReport: boolean;
   keywords: string[];
   categories: string[];
   companies: string[];
@@ -43,7 +57,10 @@ export interface SubscriberStats {
   pending: number;
   left: number;
   accounts: number;
+  /** Haftalık AI raporunu alan aktif aboneler. */
   weekly: number;
+  /** Günlük özeti alan aktif aboneler. */
+  daily: number;
   instant: number;
   /** Son 7 günde abone olan (onaylanan) kişi sayısı. */
   newThisWeek: number;
@@ -99,6 +116,8 @@ export async function listSubscribers(
       email: subscribers.email,
       status: subscribers.status,
       frequency: subscribers.frequency,
+      dailyDigest: subscribers.dailyDigest,
+      weeklyReport: subscribers.weeklyReport,
       keywords: subscribers.keywords,
       categories: subscribers.categories,
       companies: subscribers.companies,
@@ -128,7 +147,8 @@ export async function subscriberStats(db: Database, now = new Date()): Promise<S
       active: sql<number>`count(*) filter (where ${subscribers.status} = 'active')::int`,
       pending: sql<number>`count(*) filter (where ${subscribers.status} = 'pending')::int`,
       left: sql<number>`count(*) filter (where ${inArray(subscribers.status, LEFT_STATUSES)})::int`,
-      weekly: sql<number>`count(*) filter (where ${subscribers.status} = 'active' and ${subscribers.frequency} = 'weekly')::int`,
+      weekly: sql<number>`count(*) filter (where ${subscribers.status} = 'active' and ${subscribers.weeklyReport})::int`,
+      daily: sql<number>`count(*) filter (where ${subscribers.status} = 'active' and ${subscribers.dailyDigest})::int`,
       instant: sql<number>`count(*) filter (where ${subscribers.status} = 'active' and ${subscribers.frequency} = 'instant')::int`,
       newThisWeek: sql<number>`count(*) filter (where ${subscribers.status} = 'active' and ${subscribers.confirmedAt} >= ${weekAgo.toISOString()}::timestamptz)::int`,
     })
@@ -140,6 +160,7 @@ export async function subscriberStats(db: Database, now = new Date()): Promise<S
     pending: row?.pending ?? 0,
     left: row?.left ?? 0,
     weekly: row?.weekly ?? 0,
+    daily: row?.daily ?? 0,
     instant: row?.instant ?? 0,
     newThisWeek: row?.newThisWeek ?? 0,
     accounts: accounts?.n ?? 0,
@@ -158,6 +179,8 @@ export function subscribersToCsv(rows: SubscriberRow[]): string {
     "e-posta",
     "durum",
     "siklik",
+    "gunluk_ozet",
+    "haftalik_rapor",
     "uyelik",
     "kategoriler",
     "anahtar_kelimeler",
@@ -171,6 +194,8 @@ export function subscribersToCsv(rows: SubscriberRow[]): string {
       r.email,
       r.status,
       r.frequency,
+      r.dailyDigest ? "evet" : "hayir",
+      r.weeklyReport ? "evet" : "hayir",
       r.hasAccount ? "evet" : "hayir",
       r.categories.join(", "),
       r.keywords.join(", "),

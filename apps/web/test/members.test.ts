@@ -132,7 +132,13 @@ describe.skipIf(!databaseUrl)("ziyaretçi hesabı ve abonelik", () => {
     await activateMembership(
       conn.db,
       member.id,
-      { frequency: "instant", keywords: ["claude"], categories: [] },
+      {
+        frequency: "instant",
+        keywords: ["claude"],
+        categories: [],
+        dailyDigest: false,
+        weeklyReport: false,
+      },
       "203.0.113.5",
     );
     let current = await findSessionMember(conn.db, token);
@@ -143,10 +149,13 @@ describe.skipIf(!databaseUrl)("ziyaretçi hesabı ve abonelik", () => {
     await activateMembership(
       conn.db,
       member.id,
-      { frequency: "weekly", keywords: [], categories: [] },
+      { frequency: "weekly", keywords: [], categories: [], dailyDigest: true, weeklyReport: false },
       null,
     );
-    expect((await findSessionMember(conn.db, token))?.frequency).toBe("weekly");
+    current = await findSessionMember(conn.db, token);
+    expect(current?.frequency).toBe("weekly");
+    expect(current?.dailyDigest).toBe(true);
+    expect(current?.weeklyReport).toBe(false);
 
     await cancelMembership(conn.db, member.id);
     current = await findSessionMember(conn.db, token);

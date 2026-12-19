@@ -5,6 +5,12 @@ import {
   ConfirmSubscriptionEmail,
   type ConfirmSubscriptionEmailProps,
 } from "./emails/confirm-subscription";
+import {
+  DigestEmail,
+  type DigestEmailProps,
+  type DigestModelLaunch,
+  type DigestStockMove,
+} from "./emails/digest";
 import { InstantAlertEmail, type InstantAlertEmailProps } from "./emails/instant-alert";
 import { WeeklyIssueEmail, type WeeklyIssueEmailProps } from "./emails/weekly-issue";
 
@@ -12,7 +18,8 @@ export { brand };
 export type { IssueEmailStory, WeeklyIssueEmailProps } from "./emails/weekly-issue";
 export type { ConfirmSubscriptionEmailProps } from "./emails/confirm-subscription";
 export type { InstantAlertEmailProps } from "./emails/instant-alert";
-export { WeeklyIssueEmail, ConfirmSubscriptionEmail, InstantAlertEmail };
+export type { DigestEmailProps, DigestModelLaunch, DigestStockMove };
+export { WeeklyIssueEmail, ConfirmSubscriptionEmail, InstantAlertEmail, DigestEmail };
 
 export interface RenderedEmail {
   subject: string;
@@ -88,4 +95,21 @@ export async function renderInstantAlert(props: InstantAlertEmailProps): Promise
   const first = props.stories[0]?.title ?? "Yeni haberler";
   const more = props.stories.length > 1 ? ` (+${props.stories.length - 1} haber)` : "";
   return { subject: `${first}${more} · ${brand.name}`, ...body };
+}
+
+/**
+ * Günlük özet / haftalık AI raporu. Bir kez, çıkış ve tercih bağlantılarının
+ * yerinde yer tutucularla çizilir; gönderimde `personalize` ile doldurulur.
+ */
+export async function renderDigest(
+  props: Omit<DigestEmailProps, "unsubscribeUrl" | "preferencesUrl">,
+): Promise<RenderedEmail> {
+  const body = await renderBoth(
+    createElement(DigestEmail, {
+      ...props,
+      unsubscribeUrl: UNSUBSCRIBE_PLACEHOLDER,
+      preferencesUrl: PREFERENCES_PLACEHOLDER,
+    }),
+  );
+  return { subject: `${props.title} · ${brand.name}`, ...body };
 }
