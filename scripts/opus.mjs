@@ -20,3 +20,4 @@ export async function translate(text) {
   }
   return out.join(" ");
 }
+

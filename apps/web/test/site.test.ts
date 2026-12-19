@@ -61,13 +61,15 @@ describe.skipIf(!databaseUrl)("web sitesi sorguları", () => {
 
   it("İki dilde arama sonucu tekrarlanmaz, Türkçe ilk sıradadır", async () => {
     const story = (await searchStories(conn.db, word))[0]!;
-    await conn.db.insert(schema.storySummaries).values({
-      storyId: story.id,
-      lang: "en",
-      title: word + " spacecraft",
-      whatHappened: "English",
-      whyItMatters: "Science",
-    });
+    await conn.db
+      .insert(schema.storySummaries)
+      .values({
+        storyId: story.id,
+        lang: "en",
+        title: word + " spacecraft",
+        whatHappened: "English",
+        whyItMatters: "Science",
+      });
     const matches = await searchStories(conn.db, word + " spacecraft");
     expect(matches.map((m) => m.id)).toEqual([story.id]);
     expect(matches[0]?.summaries.map((s) => s.lang)).toEqual(["tr", "en"]);

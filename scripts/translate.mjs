@@ -19,9 +19,7 @@ try {
     order by published_at desc,importance_score desc limit 30) s
     join story_summaries t on s.id=t.story_id and t.lang='tr'
     left join story_summaries e on e.story_id=s.id and e.lang='en' and e.updated_at>=t.updated_at`;
-  console.log(
-    `::notice::Front page translations: ${coverage.ready}/${coverage.total}. Batch: ${rows.length}`,
-  );
+  console.log(`::notice::Front page translations: ${coverage.ready}/${coverage.total}. Batch: ${rows.length}`);
   let done = 0;
   for (const row of rows) {
     const values = {};
