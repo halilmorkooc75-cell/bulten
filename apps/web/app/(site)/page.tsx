@@ -6,6 +6,7 @@ import { CategoryNav, CompanyNav, Feed, Pagination, pageFromParam } from "@/comp
 import { SubscribeForm } from "@/components/site/subscribe-form";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
+import { formatDuration, latestPodcastEpisode } from "@/lib/site/podcast";
 import { listFeed, listPublicCategories } from "@/lib/site/stories";
 
 export default async function HomePage({
@@ -18,10 +19,11 @@ export default async function HomePage({
   const page = pageFromParam(params.sayfa);
   const company = params.sirket ? getCompany(params.sirket) : undefined;
   const db = getDb();
-  const [feed, categories, member] = await Promise.all([
+  const [feed, categories, member, podcast] = await Promise.all([
     listFeed(db, { page, companyAliases: company?.aliases }),
     listPublicCategories(db),
     getCurrentMember(),
+    page === 1 ? latestPodcastEpisode(db).catch(() => null) : null,
   ]);
 
   return (
@@ -33,6 +35,14 @@ export default async function HomePage({
             Yapay zekâ dünyasındaki önemli gelişmeler, editör seçkisiyle her gün burada; haftanın
             özeti her hafta e-postanızda. Her haber için iki soru: Ne oldu? Neden önemli?
           </p>
+          {podcast && (
+            <Link
+              href={`/sesli-bulten#${podcast.date}`}
+              className="mt-3 inline-flex items-center gap-2 rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-blue-700 ring-1 ring-gray-200 hover:ring-blue-600"
+            >
+              🎧 Günün sesli bülteni · {formatDuration(podcast.durationSeconds)}
+            </Link>
+          )}
           {member?.status !== "active" && (
             <div id="abone" className="mt-5">
               <SubscribeForm source="ana-sayfa" />

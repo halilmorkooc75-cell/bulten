@@ -18,6 +18,7 @@ import { fetchSource } from "./jobs/ingest";
 import { writeIssueIntro } from "./pipeline/intro";
 import { fetchWeeklyStockMoves } from "./companies/stocks";
 import { sendDueDigests } from "./pipeline/send-digest";
+import { edgeTts, ensureDailyPodcast } from "./pipeline/podcast";
 import { sendInstantAlerts } from "./pipeline/send-instant";
 import { createWebPushSender, sendPushAlerts } from "./pipeline/send-push";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
@@ -325,6 +326,14 @@ async function sendDigests() {
   }
 }
 
+/** Her sabah 08:00'den (TR) sonra günün öne çıkan haberlerini sesli bültene çevirir. */
+async function dailyPodcast() {
+  const report = await ensureDailyPodcast(db, edgeTts, { siteUrl: env.SITE_URL });
+  if (report.status === "created" || report.status === "no_stories") {
+    console.log(`[podcast] ${JSON.stringify(report)}`);
+  }
+}
+
 /** Halka açık AI şirketlerinin yıllık bilançoları (SEC); haftada bir yenilenir. */
 async function companyFinancials() {
   const report = await refreshCompanyFinancials(db);
@@ -352,6 +361,7 @@ try {
   await step("akış güvencesi", keepFeedFlowing);
   await step("anlık bildirimler", sendPush);
   await step("anlık e-postalar", sendInstant);
+  await step("sesli bülten", dailyPodcast);
   await step("özet e-postaları", sendDigests);
   await step("şirket bilançoları", companyFinancials);
   await step("şirket raporları", companyReports);

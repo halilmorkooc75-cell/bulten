@@ -15,7 +15,15 @@ import { FALLBACK_SUMMARY_MODEL } from "./fallback";
 import { primarySourceNames } from "./source-names";
 import { spentTodayUsd } from "./summarize";
 
-const { digestDeliveries, digests, llmUsage, stories, storySummaries, subscribers } = schema;
+const {
+  digestDeliveries,
+  digests,
+  llmUsage,
+  podcastEpisodes,
+  stories,
+  storySummaries,
+  subscribers,
+} = schema;
 
 export type DigestKind = "daily" | "weekly";
 
@@ -68,7 +76,7 @@ export function istanbulTime(now: Date): { date: string; hour: number; weekday: 
   };
 }
 
-function shiftDate(date: string, days: number): string {
+export function shiftDate(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -195,9 +203,16 @@ async function buildDaily(
     DAILY_STORY_COUNT,
   );
   if (list.length === 0) return null;
+  // Sesli bülten aynı çalışmada, e-postadan hemen önce üretilir.
+  const [episode] = await db
+    .select({ id: podcastEpisodes.id })
+    .from(podcastEpisodes)
+    .where(eq(podcastEpisodes.episodeDate, periodKey))
+    .limit(1);
   const rendered = await renderDigest({
     kind: "daily",
     siteUrl: deps.siteUrl,
+    podcastUrl: episode ? new URL(`/sesli-bulten#${periodKey}`, deps.siteUrl).toString() : null,
     title: `Günün özeti · ${dayLabel(periodKey)}`,
     dateLabel: now.toLocaleDateString("tr-TR", {
       timeZone: TIME_ZONE,
