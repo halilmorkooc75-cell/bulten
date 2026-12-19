@@ -61,20 +61,27 @@ const FEATURES: { href: string; title: string; text: string }[] = [
 export default function AboutPage() {
   return (
     <article className="max-w-3xl space-y-10">
-      <img
-        src="/hakkinda-virgul.webp"
-        alt=""
-        width={1344}
-        height={756}
-        className="aspect-[16/9] w-full rounded-xl object-cover ring-1 ring-gray-200"
-      />
-      <header className="space-y-2">
-        <p className="text-sm font-semibold text-blue-600">Hakkımızda</p>
-        <h1 className="text-3xl font-bold tracking-tight text-black">{brand.name} hakkında</h1>
-        <p className="text-gray-600">
-          {brand.name}, yapay zekâ dünyasındaki gelişmeleri tek bir yerde toplayan, Türkçe özetleyen
-          ve isteyenlere e-postayla ulaştıran bağımsız bir haber ve bülten sitesidir.
-        </p>
+      <header className="flex items-center gap-6">
+        <span
+          aria-hidden="true"
+          className="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-blue-600 sm:h-36 sm:w-36 dark:bg-blue-200"
+        >
+          <img
+            src="/hakkinda-virgul.png"
+            alt=""
+            width={248}
+            height={400}
+            className="h-3/5 w-auto"
+          />
+        </span>
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-blue-600">Hakkımızda</p>
+          <h1 className="text-3xl font-bold tracking-tight text-black">{brand.name} hakkında</h1>
+          <p className="text-gray-600">
+            {brand.name}, yapay zekâ dünyasındaki gelişmeleri tek bir yerde toplayan, Türkçe
+            özetleyen ve isteyenlere e-postayla ulaştıran bağımsız bir haber ve bülten sitesidir.
+          </p>
+        </div>
       </header>
 
       <Section title="Misyonumuz">
@@ -161,9 +168,9 @@ export default function AboutPage() {
 
       <section
         aria-labelledby="yasal-uyari"
-        className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-5 text-amber-950"
+        className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-5 text-gray-800"
       >
-        <h2 id="yasal-uyari" className="text-lg font-semibold">
+        <h2 id="yasal-uyari" className="text-lg font-semibold text-blue-700">
           Yasal uyarı
         </h2>
         <p>
