@@ -52,6 +52,11 @@ const FEATURES: { href: string; title: string; text: string }[] = [
     text: "Duyurulan ve beklenen yapay zekâ modellerinin çıkış tarihleri.",
   },
   {
+    href: "/sozluk",
+    title: "Sözlük",
+    text: "LLM, token, GPU gibi yapay zekâ terimlerinin sade Türkçe açıklamaları.",
+  },
+  {
     href: "/ai-tarihi",
     title: "AI tarihi",
     text: "Yeni başlayanlar için 1950'den bugüne yapay zekânın kısa tarihi.",

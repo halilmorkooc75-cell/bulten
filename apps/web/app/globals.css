@@ -85,3 +85,80 @@ html:not([lang="en"]) .copy-en,
 html[lang="en"] .copy-tr {
   display: none;
 }
+
+/*
+ * Sözlük terimleri (components/site/glossary-text.tsx): noktalı alt çizgi,
+ * üstüne gelince ya da dokununca kısa açıklama kutusu.
+ */
+.glossary-term {
+  position: relative;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--color-blue-600);
+  text-underline-offset: 3px;
+  border-radius: 2px;
+}
+.glossary-term:focus-visible {
+  outline: 2px solid var(--color-blue-600);
+  outline-offset: 1px;
+}
+.glossary-tip {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: 100%;
+  margin-top: 6px;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 3rem));
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-gray-200);
+  background: var(--color-white);
+  color: var(--color-gray-800);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  cursor: auto;
+}
+.glossary-term:hover .glossary-tip,
+.glossary-term:focus-within .glossary-tip {
+  display: block;
+}
+/* Fareyle terimden kutuya geçerken kapanmasın diye aradaki boşluğu kapatır. */
+.glossary-tip::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+.glossary-link {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: var(--color-blue-700);
+  font-weight: 600;
+  text-decoration: underline;
+}
+/* Telefonda kutu ekran dışına taşmasın: alt kenarda tam genişlik açılır. */
+@media (max-width: 640px) {
+  .glossary-tip {
+    position: fixed;
+    top: auto;
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    width: auto;
+    max-width: none;
+    margin-top: 0;
+  }
+  .glossary-tip::before {
+    display: none;
+  }
+}

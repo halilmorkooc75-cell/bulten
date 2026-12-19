@@ -8,6 +8,7 @@ import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { SpeakSection } from "@/components/site/listen-button";
 import { ReportStory } from "@/components/site/report-story";
+import { ShareButtons } from "@/components/site/share-buttons";
 import {
   Parallel,
   AiInsight,
@@ -41,6 +42,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       siteName: brand.name,
       locale: "tr_TR",
       publishedTime: story.publishedAt?.toISOString(),
+    },
+    // Görsel aynı klasördeki opengraph-image.tsx'ten gelir; X büyük kart göstersin.
+    twitter: {
+      card: "summary_large_image",
+      title: summary.title,
+      description: summary.whatHappened,
     },
   };
 }
@@ -91,6 +98,7 @@ export default async function StoryPage({ params }: Params) {
         </h1>
         <CategoryPills story={story} />
         <SourceLine story={story} size="base" />
+        <ShareButtons path={`/haber/${story.slug}`} title={summary.title} />
       </header>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
@@ -102,7 +110,7 @@ export default async function StoryPage({ params }: Params) {
           />
         </h2>
         <p className="text-lg text-gray-900">
-          <Parallel tr={summary.whatHappened} en={en?.whatHappened} />
+          <Parallel tr={summary.whatHappened} en={en?.whatHappened} glossary />
         </p>
       </section>
       <section className="space-y-2">
@@ -115,7 +123,7 @@ export default async function StoryPage({ params }: Params) {
           />
         </h2>
         <p className="text-lg text-gray-900">
-          <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} />
+          <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} glossary />
         </p>
       </section>
       <AiInsight summary={summary} en={en} open />

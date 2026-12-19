@@ -5,7 +5,7 @@ import { schema, type Database } from "@bulten/database";
 import { hashPassword, verifyPassword } from "./password";
 import { normalizeEmail, normalizePreferences, type Preferences } from "./subscribers";
 
-const { memberLoginTokens, memberPasswords, memberSessions, subscribers } = schema;
+const { emailEvents, memberLoginTokens, memberPasswords, memberSessions, subscribers } = schema;
 
 export const MEMBER_TOKEN_TTL_MS = 60 * 60 * 1000;
 export const MEMBER_SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
@@ -316,6 +316,52 @@ export async function cancelMembership(
     .update(subscribers)
     .set({ status: "unsubscribed", unsubscribedAt: now, confirmToken: null })
     .where(and(eq(subscribers.id, subscriberId), eq(subscribers.status, "active")));
+}
+
+export type DeleteAccountResult = { ok: true } | { ok: false; reason: "invalid" | "locked" };
+
+/**
+ * "Hesabımı sil": şifre doğruysa kişinin tüm kişisel verisi kalıcı olarak
+ * silinir. Abone kaydı silinince oturumlar, şifre ve gönderim kayıtları da
+ * (cascade) gider; e-posta olayları ve bekleyen bağlantılar ayrıca silinir.
+ * Yaptığı şikayetler haber denetimi için kalır ama kişiyle bağı kopar (set null).
+ * Hatalı şifre girişteki gibi kilit sayacına eklenir.
+ */
+export async function deleteAccount(
+  db: Database,
+  subscriberId: string,
+  password: string,
+  now = new Date(),
+): Promise<DeleteAccountResult> {
+  const [account] = await db
+    .select({ id: subscribers.id, email: subscribers.email, password: memberPasswords })
+    .from(subscribers)
+    .leftJoin(memberPasswords, eq(memberPasswords.subscriberId, subscribers.id))
+    .where(eq(subscribers.id, subscriberId))
+    .limit(1);
+  const stored = account?.password;
+  if (!account || !stored) return { ok: false, reason: "invalid" };
+  if (stored.lockedUntil && stored.lockedUntil > now) return { ok: false, reason: "locked" };
+
+  if (!(await verifyPassword(password, stored.passwordHash))) {
+    const failures = stored.failedAttempts + 1;
+    const locked = failures >= MAX_FAILED_LOGINS;
+    await db
+      .update(memberPasswords)
+      .set({
+        failedAttempts: locked ? 0 : failures,
+        lockedUntil: locked ? new Date(now.getTime() + LOGIN_LOCK_MS) : stored.lockedUntil,
+      })
+      .where(eq(memberPasswords.subscriberId, account.id));
+    return { ok: false, reason: locked ? "locked" : "invalid" };
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.delete(emailEvents).where(eq(emailEvents.subscriberId, account.id));
+    await tx.delete(memberLoginTokens).where(eq(memberLoginTokens.email, account.email));
+    await tx.delete(subscribers).where(eq(subscribers.id, account.id));
+  });
+  return { ok: true };
 }
 
 /** Bir kişinin takip edebileceği en çok şirket sayısı. */

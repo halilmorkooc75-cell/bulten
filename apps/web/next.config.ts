@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   // Bilanço PDF'lerinde Türkçe karakterler için gömülen yazı tipleri.
   outputFileTracingIncludes: {
     "/sirketler/[slug]/rapor/[accession]": ["./assets/fonts/*.ttf"],
+    // Haber paylaşım görseli: Türkçe harfler için yazı tipi + logo.
+    "/haber/**": ["./assets/fonts/*.ttf", "./public/logo-yazi.svg"],
   },
 };
 

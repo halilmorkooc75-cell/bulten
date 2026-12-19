@@ -10,10 +10,18 @@ import { getDb } from "@/lib/db";
 import { listPublicCategories, listStoriesMentioning } from "@/lib/site/stories";
 import {
   cancelMembershipAction,
+  deleteAccountAction,
   followCompanyAction,
   memberLogout,
   saveMembershipAction,
 } from "../actions";
+
+const deleteErrors: Record<string, string> = {
+  hatali: "Şifre hatalı. Hesabınız silinmedi.",
+  kilitli:
+    "Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin ya da şifrenizi yenileyin.",
+  onay: "Silmek için onay kutusunu işaretleyin.",
+};
 
 export const metadata: Metadata = { title: "Hesabım", robots: { index: false } };
 
@@ -32,6 +40,10 @@ const messages: Record<string, { text: string; ok: boolean }> = {
     text: "Aboneliğiniz iptal edildi; artık size hiç e-posta göndermeyeceğiz. Fikrinizi değiştirirseniz aşağıdan yeniden abone olabilirsiniz.",
     ok: true,
   },
+  "secim-gerekli": {
+    text: "En az birini seçin: anlık haberler, günlük özet ya da haftalık AI raporu.",
+    ok: false,
+  },
   "onay-gerekli": {
     text: "Devam etmek için aydınlatma metnini okuduğunuzu onaylayın.",
     ok: false,
@@ -42,7 +54,7 @@ const messages: Record<string, { text: string; ok: boolean }> = {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ durum?: string; takip?: string; iptal?: string }>;
+  searchParams: Promise<{ durum?: string; takip?: string; iptal?: string; sil?: string }>;
 }) {
   const member = await getCurrentMember();
   if (!member) redirect("/giris");
@@ -51,6 +63,7 @@ export default async function AccountPage({
     messages[params.durum ?? ""] ??
     (params.takip === "birakildi" ? { text: "Takibi bıraktınız.", ok: true } : undefined);
   const active = member.status === "active";
+  const deleteError = deleteErrors[params.sil ?? ""];
   const followed = member.companies
     .map((slug) => getCompany(slug))
     .filter((company): company is Company => !!company);
@@ -106,7 +119,7 @@ export default async function AccountPage({
         <p className="text-sm text-gray-700">
           {active
             ? "Ne alacağınızı aşağıdan değiştirebilirsiniz. Anlık haberlerde yalnız seçtiğiniz konulara uyan haberler gelir. Hiç e-posta istemiyorsanız sağ üstteki “Aboneliği iptal et” düğmesini kullanın."
-            : "Haftalık bülteni ya da seçtiğiniz konulardaki anlık haberleri e-postanıza gönderelim."}
+            : "Seçtiğiniz konulardaki anlık haberleri, her sabah günlük özeti ya da pazartesi haftalık AI raporunu e-postanıza gönderelim."}
         </p>
         <form action={saveMembershipAction} className="space-y-4">
           <TopicPicker
@@ -119,8 +132,16 @@ export default async function AccountPage({
                     frequency: member.frequency,
                     keywords: member.keywords,
                     categories: member.categories,
+                    dailyDigest: member.dailyDigest,
+                    weeklyReport: member.weeklyReport,
                   }
-                : { frequency: "instant", keywords: [], categories: [] }
+                : {
+                    frequency: "weekly",
+                    keywords: [],
+                    categories: [],
+                    dailyDigest: true,
+                    weeklyReport: true,
+                  }
             }
           />
           {!active && (
@@ -190,7 +211,7 @@ export default async function AccountPage({
             </ul>
             <p className="text-xs text-gray-600">
               {active
-                ? "Bu şirketlerin yeni haberleri e-postanıza anında gelir (haftalık bülten seçtiyseniz de)."
+                ? "Bu şirketlerin yeni haberleri e-postanıza anında gelir (yalnız özet e-postalarını seçtiyseniz de)."
                 : "Aboneliğiniz kapalı olduğu için şu an e-posta gönderilmiyor. Yukarıdan abone olun."}{" "}
               Anlık abonelikte hiç konu seçmediyseniz yalnız bu şirketlerin haberleri gelir.
             </p>
@@ -214,9 +235,9 @@ export default async function AccountPage({
         <section id="iptal" className="space-y-3 rounded-xl p-6 ring-1 ring-red-200">
           <h2 className="font-semibold">Aboneliği iptal et</h2>
           <p className="text-sm text-gray-700">
-            İptal ederseniz haftalık bülten, anlık haber ve şirket takibi e-postalarının hepsi
-            durur. Takip ettiğiniz şirketler ve konularınız hesabınızda kalır; istediğiniz zaman bu
-            sayfadan yeniden abone olabilirsiniz.
+            İptal ederseniz anlık haber, günlük özet, haftalık rapor ve şirket takibi e-postalarının
+            hepsi durur. Takip ettiğiniz şirketler ve konularınız hesabınızda kalır; istediğiniz
+            zaman bu sayfadan yeniden abone olabilirsiniz.
           </p>
           <details className="group" open={params.iptal === "onay"}>
             <summary className="inline-block cursor-pointer list-none rounded-md px-4 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-300 hover:bg-red-50 group-open:hidden">
@@ -239,6 +260,51 @@ export default async function AccountPage({
           </details>
         </section>
       )}
+
+      <section id="sil" className="space-y-3 rounded-xl p-6 ring-1 ring-red-200">
+        <h2 className="font-semibold">Hesabımı sil</h2>
+        <p className="text-sm text-gray-700">
+          Hesabınızı silerseniz e-posta adresiniz, şifreniz, abonelik ve konu tercihleriniz, takip
+          ettiğiniz şirketler ve e-posta kayıtlarınız kalıcı olarak silinir; size bir daha e-posta
+          gönderilmez. Bu işlem geri alınamaz. Ayrıntılar{" "}
+          <Link href="/kvkk#saklama" className="underline">
+            aydınlatma metninde
+          </Link>
+          .
+        </p>
+        {deleteError && (
+          <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+            {deleteError}
+          </p>
+        )}
+        <details className="group" open={!!params.sil}>
+          <summary className="inline-block cursor-pointer list-none rounded-md px-4 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-300 hover:bg-red-50 group-open:hidden">
+            Hesabımı sil
+          </summary>
+          <form action={deleteAccountAction} className="space-y-3 rounded-md bg-red-50 p-4">
+            <label className="block space-y-1 text-sm text-red-900">
+              <span>Onaylamak için şifrenizi girin</span>
+              <input
+                type="password"
+                name="password"
+                required
+                autoComplete="current-password"
+                className="block w-full max-w-xs rounded-md border border-red-300 bg-white px-3 py-2 text-gray-900"
+              />
+            </label>
+            <label className="flex items-start gap-2 text-sm text-red-900">
+              <input type="checkbox" name="confirm" required className="mt-0.5" />
+              <span>Hesabımın ve tüm verilerimin kalıcı olarak silineceğini anladım.</span>
+            </label>
+            <button
+              type="submit"
+              className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
+            >
+              Hesabımı kalıcı olarak sil
+            </button>
+          </form>
+        </details>
+      </section>
     </div>
   );
 }

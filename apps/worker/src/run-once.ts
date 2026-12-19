@@ -16,6 +16,8 @@ import { createMailer, type Mailer } from "./email/mailer";
 import { env } from "./env";
 import { fetchSource } from "./jobs/ingest";
 import { writeIssueIntro } from "./pipeline/intro";
+import { fetchWeeklyStockMoves } from "./companies/stocks";
+import { sendDueDigests } from "./pipeline/send-digest";
 import { sendInstantAlerts } from "./pipeline/send-instant";
 import { createWebPushSender, sendPushAlerts } from "./pipeline/send-push";
 import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue";
@@ -297,6 +299,32 @@ async function sendPush() {
   }
 }
 
+/**
+ * Gmail'in günde ~500 e-posta sınırı anlık e-postalarla paylaşılır: özet
+ * e-postaları son 24 saatte en çok bu kadar (kalanlar sonraki çalışmada).
+ */
+const DIGEST_DAILY_CAP = Number(process.env.DIGEST_DAILY_CAP || 300);
+
+/** Her sabah 08:00 (TR) günlük özet, pazartesi sabahı haftalık AI raporu. */
+async function sendDigests() {
+  if (!mailer) {
+    console.warn("[digest] e-posta servisi ayarlı değil: özet e-postaları atlandı.");
+    return;
+  }
+  const reports = await sendDueDigests(db, mailer, {
+    siteUrl: env.SITE_URL,
+    introWriter,
+    dailyBudgetUsd: env.LLM_DAILY_BUDGET_USD,
+    fetchStocks: () => fetchWeeklyStockMoves(),
+    dailyCap: DIGEST_DAILY_CAP,
+    batchDelayMs: 600,
+  });
+  for (const report of reports) {
+    if (report.status === "done") continue;
+    console.log(`[digest] ${JSON.stringify(report)}`);
+  }
+}
+
 /** Halka açık AI şirketlerinin yıllık bilançoları (SEC); haftada bir yenilenir. */
 async function companyFinancials() {
   const report = await refreshCompanyFinancials(db);
@@ -324,6 +352,7 @@ try {
   await step("akış güvencesi", keepFeedFlowing);
   await step("anlık bildirimler", sendPush);
   await step("anlık e-postalar", sendInstant);
+  await step("özet e-postaları", sendDigests);
   await step("şirket bilançoları", companyFinancials);
   await step("şirket raporları", companyReports);
   await step("akış kontrolü", feedHealth);

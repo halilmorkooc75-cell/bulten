@@ -21,28 +21,44 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Abonenin ne alacağı: haftalık bülten ya da filtreli anlık haber e-postaları. */
+/**
+ * Abonenin ne alacağı: filtreli anlık haberler ("instant"; "weekly" = anlık
+ * kapalı), günlük özet ve haftalık AI raporu. Birden çoğu birlikte seçilebilir.
+ */
 export interface Preferences {
   frequency: "weekly" | "instant";
   /** Yalnız anlık abonelikte: "chatgpt", "claude" gibi anahtar kelimeler. */
   keywords: string[];
   /** Yalnız anlık abonelikte: kategori slug'ları. */
   categories: string[];
+  /** Her sabah 08:00 günlük özet. */
+  dailyDigest: boolean;
+  /** Pazartesi sabahı haftalık AI raporu. */
+  weeklyReport: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   frequency: "weekly",
   keywords: [],
   categories: [],
+  dailyDigest: false,
+  weeklyReport: true,
 };
 
-/** Haftalık bültende filtre kullanılmaz; kaydı temiz tutmak için boşaltılır. */
+/** Anlık kapalıyken konu filtresi kullanılmaz; kaydı temiz tutmak için boşaltılır. */
 export function normalizePreferences(preferences: Preferences): Preferences {
-  if (preferences.frequency === "weekly") return { ...DEFAULT_PREFERENCES };
+  const digests = {
+    dailyDigest: Boolean(preferences.dailyDigest),
+    weeklyReport: Boolean(preferences.weeklyReport),
+  };
+  if (preferences.frequency !== "instant") {
+    return { frequency: "weekly", keywords: [], categories: [], ...digests };
+  }
   return {
     frequency: "instant",
     keywords: [...new Set(preferences.keywords)],
     categories: [...new Set(preferences.categories)],
+    ...digests,
   };
 }
 
@@ -149,7 +165,15 @@ export async function unsubscribe(db: Database, unsubscribeToken: string, now = 
 export async function findByUnsubscribeToken(db: Database, unsubscribeToken: string) {
   return db.query.subscribers.findFirst({
     where: eq(subscribers.unsubscribeToken, unsubscribeToken),
-    columns: { email: true, status: true, frequency: true, keywords: true, categories: true },
+    columns: {
+      email: true,
+      status: true,
+      frequency: true,
+      keywords: true,
+      categories: true,
+      dailyDigest: true,
+      weeklyReport: true,
+    },
   });
 }
 

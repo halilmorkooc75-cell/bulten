@@ -52,7 +52,7 @@ describe.skipIf(!url)("bülten gönderimi", () => {
     const email = `gonderim-${randomUUID()}@example.com`;
     const [row] = await conn.db
       .insert(schema.subscribers)
-      .values({ email, status, unsubscribeToken: randomUUID() })
+      .values({ email, status, weeklyReport: true, unsubscribeToken: randomUUID() })
       .returning();
     createdSubscribers.push(row!.id);
     return row!;

@@ -1,6 +1,5 @@
 import { InstallBanner, PwaSetup } from "@/components/site/app-install";
 import { NetworkIntro } from "@/components/site/network-intro";
-import { BrandIcon } from "@/components/site/brand-icon";
 import { SiteSpeaker } from "@/components/site/selection-speaker";
 import { LanguageToggle } from "@/components/site/language-toggle";
 import Link from "next/link";
@@ -40,7 +39,6 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
       <header className="border-b border-gray-200">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
           <Link href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <BrandIcon />
             <img
               src="/logo-yazi.svg"
               alt={brand.name}
@@ -72,6 +70,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             <Link href="/takvim" className="hover:text-gray-950">
               Takvim
             </Link>
+            <Link href="/sozluk" className="hover:text-gray-950">
+              Sözlük
+            </Link>
             <Link href="/hakkinda" className="hover:text-gray-950">
               Hakkında
             </Link>
@@ -82,7 +83,13 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
               <Link
                 href="/hesabim"
                 title={`Abonesiniz: ${
-                  member.frequency === "instant" ? "seçtiğiniz anlık haberler" : "haftalık bülten"
+                  [
+                    member.frequency === "instant" ? "seçtiğiniz anlık haberler" : null,
+                    member.dailyDigest ? "günlük özet" : null,
+                    member.weeklyReport ? "haftalık AI raporu" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "takip ettiğiniz şirketlerin haberleri"
                 } ${member.email} adresine geliyor. Tercihleri değiştirmek için tıklayın.`}
                 className="rounded-md bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-900 ring-1 ring-green-200 hover:ring-green-800"
               >
