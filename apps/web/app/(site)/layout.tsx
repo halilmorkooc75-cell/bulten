@@ -9,6 +9,7 @@ import { COMPANY_SUGGESTIONS } from "@bulten/config/companies";
 import { COMPANY_LOGOS } from "@/components/site/company-card";
 import { PageViewTracker } from "@/components/site/page-view-tracker";
 import { SiteSearch } from "@/components/site/site-search";
+import { StreakBadge } from "@/components/site/reading-streak";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getCurrentMember } from "@/lib/auth/member-session";
 
@@ -87,6 +88,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             <Link href="/yatirimlar" className="hover:text-gray-950">
               Yatırımlar
             </Link>
+            <Link href="/ai-endeksi" className="hover:text-gray-950">
+              AI endeksi
+            </Link>
             <Link href="/ai-tarihi" className="hover:text-gray-950">
               AI tarihi
             </Link>
@@ -103,8 +107,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
               Hakkında
             </Link>
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <SiteSearch companies={COMPANY_SUGGESTIONS} logos={[...COMPANY_LOGOS]} />
+            <StreakBadge />
             {member?.status === "active" && (
               <Link
                 href="/hesabim"
@@ -124,7 +129,7 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             )}
             <Link
               href={member ? "/hesabim" : "/giris"}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-500"
+              className="whitespace-nowrap rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-500"
             >
               {member ? "Hesabım" : "Giriş yap"}
             </Link>

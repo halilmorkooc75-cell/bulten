@@ -39,6 +39,10 @@ const card = {
   aiBrief: " Yeni ve daha ucuz bir model çıktı. ",
   aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
   marketMoving: true,
+  companySentiments: [
+    { name: "Örnek AI", score: 1 },
+    { name: "Rakip", score: -3 },
+  ],
   categories: ["llm", "llm", "uydurma"],
   importance: 9,
 };
@@ -60,6 +64,10 @@ describe("GeminiSummarizer", () => {
       aiBrief: "Yeni ve daha ucuz bir model çıktı.",
       aiOpinion: "Fiyat avantajı rakipleri zorlayabilir.",
       marketMoving: true,
+      companySentiments: [
+        { name: "Örnek AI", score: 1 },
+        { name: "Rakip", score: -2 },
+      ],
       categories: ["llm"],
       importance: 5,
     });
@@ -102,7 +110,13 @@ describe("GeminiSummarizer", () => {
 
   it("summarizes many stories in one request and matches cards by number", async () => {
     const cards = [
-      { ...card, no: 2, title: "İkinci", marketMoving: undefined },
+      {
+        ...card,
+        no: 2,
+        title: "İkinci",
+        marketMoving: undefined,
+        companySentiments: "bozuk",
+      },
       // Yapay zekâ görüşü eksik ya da bozuk gelse de kart yayımlanabilir olmalı.
       { ...card, no: 1, title: "Birinci", aiBrief: undefined, aiOpinion: 42, marketMoving: "evet" },
     ];
@@ -123,6 +137,8 @@ describe("GeminiSummarizer", () => {
     });
     // Önem işareti gelmezse normal (kırmızı olmayan) başlık.
     expect(results[1]!.output.marketMoving).toBe(false);
+    // Duygu puanları bozuk gelirse kart yine yayımlanır, liste boş kalır.
+    expect(results[1]!.output.companySentiments).toEqual([]);
     expect(results[1]!.output.aiOpinion).toBe("Fiyat avantajı rakipleri zorlayabilir.");
     // Kullanım hikâyelere bölünür.
     expect(results[0]!.usage).toEqual({ inputTokens: 300, outputTokens: 100 });

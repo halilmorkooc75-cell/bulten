@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   real,
@@ -53,6 +54,9 @@ export const stories = pgTable(
   ],
 );
 
+/** Bir şirketin bir haberdeki havası: -2 çok olumsuz, 0 nötr, +2 çok olumlu. */
+export type CompanySentiment = { name: string; score: number };
+
 /** Bir hikâyenin bülten kartı: "Ne oldu?" ve "Neden önemli?". Dil başına bir kayıt. */
 export const storySummaries = pgTable(
   "story_summaries",
@@ -74,6 +78,12 @@ export const storySummaries = pgTable(
      * sitede başlık kırmızı gösterilir. Bilinmiyorsa false (normal başlık).
      */
     marketMoving: boolean("market_moving").notNull().default(false),
+    /**
+     * Haberde adı geçen şirketler için haberin havası (-2 çok olumsuz … +2 çok
+     * olumlu); şirket sayfasındaki günlük duygu göstergesini besler. Model
+     * üretemediyse ya da eski bir özetse null.
+     */
+    companySentiments: jsonb("company_sentiments").$type<CompanySentiment[]>(),
     /** Özeti üreten model; editör elle yazdıysa null. */
     model: text("model"),
     editedByEditor: boolean("edited_by_editor").notNull().default(false),

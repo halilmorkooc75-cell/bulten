@@ -74,6 +74,11 @@ export default async function StockBoardPage({
           kırmızı düşüşü gösterir; renk koyulaştıkça değişim büyür. Bir kutuya tıklayarak şirketin
           grafiğine ve bilançolarına geçebilirsiniz.
         </p>
+        <p className="text-sm">
+          <Link href="/ai-endeksi" className="font-semibold text-blue-700 hover:underline">
+            Bu hisselerin tek bir sayıda özeti: BÜLTEN AI endeksi →
+          </Link>
+        </p>
       </header>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

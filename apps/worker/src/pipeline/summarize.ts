@@ -93,6 +93,9 @@ export async function saveSummary(
       aiBrief: result.output.aiBrief,
       aiOpinion: result.output.aiOpinion,
       marketMoving: result.output.marketMoving,
+      companySentiments: result.output.companySentiments.length
+        ? result.output.companySentiments
+        : null,
       model: result.model,
     };
     const [existing] = await tx
@@ -109,7 +112,12 @@ export async function saveSummary(
     }
 
     if (en && !existing?.editedByEditor) {
-      const translated = { ...en, marketMoving: summary.marketMoving, updatedAt: sql`now()` };
+      const translated = {
+        ...en,
+        marketMoving: summary.marketMoving,
+        companySentiments: summary.companySentiments,
+        updatedAt: sql`now()`,
+      };
       await tx
         .insert(storySummaries)
         .values({ storyId, ...translated })

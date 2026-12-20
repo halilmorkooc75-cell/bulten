@@ -1,0 +1,1 @@
+ALTER TABLE "story_summaries" ADD COLUMN "company_sentiments" jsonb;

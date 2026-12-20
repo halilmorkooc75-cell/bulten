@@ -8,8 +8,9 @@ import { CompanyBadge, CompanyInfobox } from "@/components/site/company-card";
 import { CompanyFollow } from "@/components/site/company-follow";
 import { CompanySearch } from "@/components/site/company-search";
 import { getCurrentMember } from "@/lib/auth/member-session";
-import { formatLongDate } from "@/components/site/format";
+import { dayKey, formatLongDate } from "@/components/site/format";
 import { NewsStockChart } from "@/components/site/news-stock-chart";
+import { SentimentGauge } from "@/components/site/sentiment-gauge";
 import { StockChart } from "@/components/site/stock-chart";
 import { StoryCard } from "@/components/site/story-card";
 import { getDb } from "@/lib/db";
@@ -29,6 +30,7 @@ import {
 } from "@/lib/site/companies";
 import { siteUrl } from "@/lib/site/request";
 import { markNewsDays } from "@/lib/site/news-days";
+import { getCompanySentiment } from "@/lib/site/sentiment";
 import { getStockChart } from "@/lib/site/stocks";
 import { listCompanyNewsMarks, listStoriesMentioning, searchStories } from "@/lib/site/stories";
 
@@ -366,15 +368,17 @@ export default async function CompanyPage({
   const db = getDb();
   const hasStock = company.status === "public" && !!company.ticker;
   const yearAgo = new Date(Date.now() - 370 * 24 * 60 * 60 * 1000);
-  const [financials, reports, news, stock, found, yearChart, newsMarks] = await Promise.all([
-    company.secCik ? getCompanyFinancials(db, company.slug) : Promise.resolve([]),
-    company.secCik ? listCompanyReports(db, company.slug) : Promise.resolve([]),
-    listStoriesMentioning(db, company.aliases, 6),
-    hasStock ? getStockChart(company.ticker!) : Promise.resolve(null),
-    query ? searchStories(db, query, 20, { aliases: company.aliases }) : Promise.resolve(null),
-    hasStock ? getStockChart(company.ticker!, "1y") : Promise.resolve(null),
-    hasStock ? listCompanyNewsMarks(db, company.aliases, yearAgo) : Promise.resolve([]),
-  ]);
+  const [financials, reports, news, stock, found, yearChart, newsMarks, sentiment] =
+    await Promise.all([
+      company.secCik ? getCompanyFinancials(db, company.slug) : Promise.resolve([]),
+      company.secCik ? listCompanyReports(db, company.slug) : Promise.resolve([]),
+      listStoriesMentioning(db, company.aliases, 6),
+      hasStock ? getStockChart(company.ticker!) : Promise.resolve(null),
+      query ? searchStories(db, query, 20, { aliases: company.aliases }) : Promise.resolve(null),
+      hasStock ? getStockChart(company.ticker!, "1y") : Promise.resolve(null),
+      hasStock ? listCompanyNewsMarks(db, company.aliases, yearAgo) : Promise.resolve([]),
+      getCompanySentiment(db, company.aliases),
+    ]);
   const newsDays = yearChart ? markNewsDays(yearChart.points, newsMarks) : [];
   const latestWithEps = financials.find((row) => row.epsDiluted !== null);
 
@@ -440,6 +444,11 @@ export default async function CompanyPage({
             </p>
           </section>
         )}
+
+        <section className="space-y-3" id="haber-havasi">
+          <SectionTitle>Haber havası</SectionTitle>
+          <SentimentGauge companyName={company.name} days={sentiment} today={dayKey(new Date())} />
+        </section>
 
         <section className="space-y-3">
           <SectionTitle>Hakkında</SectionTitle>

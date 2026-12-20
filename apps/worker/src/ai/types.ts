@@ -29,6 +29,11 @@ export interface SummaryOutput {
   aiOpinion: string | null;
   /** Piyasaları çok etkileyebilecek, çok önemli haber; sitede kırmızı başlık. */
   marketMoving: boolean;
+  /**
+   * Haberde adı geçen şirketler için haberin havası (-2 … +2); şirket
+   * sayfasındaki duygu göstergesi için. Model üretemezse boş dizi.
+   */
+  companySentiments: { name: string; score: number }[];
   categories: CategorySlug[];
   /** 1 (önemsiz) - 5 (sektörü etkileyen gelişme) */
   importance: number;

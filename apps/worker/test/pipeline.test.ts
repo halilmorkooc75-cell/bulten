@@ -35,6 +35,7 @@ class FakeSummarizer implements Summarizer {
         aiBrief: "Kısaca bir şey oldu.",
         aiOpinion: "Etkisi zamanla görülecek.",
         marketMoving: false,
+        companySentiments: [{ name: "Nvidia", score: 1 }],
         categories: ["llm" as const, "acik-kaynak" as const],
         importance: 4,
       },
@@ -340,7 +341,11 @@ describe.skipIf(!url)("ingest and summarize pipeline", () => {
     summary = await conn.db.query.storySummaries.findFirst({
       where: eq(schema.storySummaries.storyId, storyId),
     });
-    expect(summary).toMatchObject({ title: `Özet: ${title}`, model: fake.model });
+    expect(summary).toMatchObject({
+      title: `Özet: ${title}`,
+      model: fake.model,
+      companySentiments: [{ name: "Nvidia", score: 1 }],
+    });
     story = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, storyId) });
     expect(story?.status).toBe("approved");
     expect(story?.publishedAt?.getTime()).toBe(later.getTime());
