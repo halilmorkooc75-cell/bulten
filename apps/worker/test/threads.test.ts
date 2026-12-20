@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, like, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, schema, type DatabaseConnection } from "@bulten/database";
 import { runMigrations } from "@bulten/database/migrate";
@@ -103,7 +103,8 @@ describe.skipIf(!url)("assignStoryThreads", () => {
   let conn: DatabaseConnection;
   let sourceId: string;
   let arxivId: string;
-  const tag = `Zorblax${randomUUID().slice(0, 6)}`;
+  // Rakam içerdiği için kelime kökü kesilmez; her çalıştırmada benzersiz kalır.
+  const tag = `Zx9${randomUUID().slice(0, 6)}`;
   const now = new Date();
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
 
@@ -150,18 +151,38 @@ describe.skipIf(!url)("assignStoryThreads", () => {
     }
   }
 
+  /** Paylaşılan test veritabanında başka testlerin bekleyen haberleri de olabilir; hepsi bitene dek çalıştır. */
+  async function drain(judge: ThreadJudge) {
+    for (let i = 0; i < 20; i++) {
+      const report = await assignStoryThreads(conn.db, { judge, now });
+      if (report.checked === 0) return;
+    }
+  }
+
   beforeAll(async () => {
     conn = createDatabase(url!, { max: 2 });
     await runMigrations(conn.db);
     await seedDatabase(conn.db);
+    // Önceki çalıştırmaların aynı başlıklı haberleri adayları doldurmasın.
+    await cleanup();
     const rows = await conn.db.query.sources.findMany();
     sourceId = rows.find((s) => s.type === "rss")!.id;
     arxivId = rows.find((s) => s.type === "arxiv")!.id;
   });
 
   afterAll(async () => {
+    await cleanup();
     await conn?.close();
   });
+
+  async function cleanup() {
+    await conn.db.delete(schema.stories).where(like(schema.stories.slug, "Zx9%"));
+    await conn.db
+      .delete(schema.storyThreads)
+      .where(
+        sql`not exists (select 1 from stories s where s.thread_id = ${schema.storyThreads.id})`,
+      );
+  }
 
   it("groups confirmed developments into one thread and leaves the rest alone", async () => {
     const first = await addStory(
@@ -178,8 +199,7 @@ describe.skipIf(!url)("assignStoryThreads", () => {
     const paper = await addStory(`${tag} Senatosu çip ihracat makalesi`, hoursAgo(4), arxivId);
 
     const judge = new FakeJudge();
-    const report = await assignStoryThreads(conn.db, { judge, now });
-    expect(report.created).toBeGreaterThanOrEqual(1);
+    await drain(judge);
     expect(
       judge.pairs.some((p) => p.a.title.includes("makalesi") || p.b.title.includes("makalesi")),
     ).toBe(false);
@@ -205,9 +225,10 @@ describe.skipIf(!url)("assignStoryThreads", () => {
     // Sonraki gelişme aynı hikâyeye eklenir; denenmiş haberler yeniden sorulmaz.
     const third = await addStory(`${tag} Senatosu çip ihracat yasası imzalandı`, hoursAgo(1));
     const judge2 = new FakeJudge();
-    const again = await assignStoryThreads(conn.db, { judge: judge2, now });
-    expect(again.joined).toBe(1);
-    expect(judge2.pairs.every((p) => p.a.title.includes("imzalandı"))).toBe(true);
+    await drain(judge2);
+    const asked = judge2.pairs.filter((p) => p.a.title.includes(tag) || p.b.title.includes(tag));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((p) => p.a.title.includes("imzalandı"))).toBe(true);
     const joined = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, third) });
     expect(joined?.threadId).toBe(threadId);
     const updated = await conn.db.query.storyThreads.findFirst({
@@ -230,7 +251,7 @@ describe.skipIf(!url)("assignStoryThreads", () => {
       where: inArray(schema.stories.id, [a, b]),
     });
     expect(rows.every((r) => r.threadCheckedAt === null)).toBe(true);
-    await assignStoryThreads(conn.db, { judge: new FakeJudge(), now });
+    await drain(new FakeJudge());
     const after = await conn.db.query.stories.findMany({
       where: inArray(schema.stories.id, [a, b]),
     });

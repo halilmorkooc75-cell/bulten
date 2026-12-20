@@ -199,7 +199,6 @@ async function keepFeedFlowing() {
   }
 }
 
-/** Uzun süredir yeni haber yoksa yöneticiyi e-postayla uyarır. */
 /**
  * Aynı olayın gelişmelerini tek "hikâye" (zaman çizelgesi) altında toplar.
  * Gemini varsa adayları tek istekte onaylatır; yoksa yalnız çok benzer başlıklar bağlanır.
@@ -221,6 +220,7 @@ async function storyThreads() {
   }
 }
 
+/** Uzun süredir yeni haber yoksa yöneticiyi e-postayla uyarır. */
 async function feedHealth() {
   const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2, lazyConnect: true });
   try {
