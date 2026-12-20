@@ -35,14 +35,22 @@ export default async function HomePage({
             Yapay zekâ dünyasındaki önemli gelişmeler, editör seçkisiyle her gün burada; haftanın
             özeti her hafta e-postanızda. Her haber için iki soru: Ne oldu? Neden önemli?
           </p>
-          {podcast && (
+          <div className="mt-3 flex flex-wrap gap-2">
             <Link
-              href={`/sesli-bulten#${podcast.date}`}
-              className="mt-3 inline-flex items-center gap-2 rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-blue-700 ring-1 ring-gray-200 hover:ring-blue-600"
+              href="/bugun"
+              className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-500"
             >
-              🎧 Günün sesli bülteni · {formatDuration(podcast.durationSeconds)}
+              ⚡ 5 dakikada bugün
             </Link>
-          )}
+            {podcast && (
+              <Link
+                href={`/sesli-bulten#${podcast.date}`}
+                className="inline-flex items-center gap-2 rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-blue-700 ring-1 ring-gray-200 hover:ring-blue-600"
+              >
+                🎧 Günün sesli bülteni · {formatDuration(podcast.durationSeconds)}
+              </Link>
+            )}
+          </div>
           {member?.status !== "active" && (
             <div id="abone" className="mt-5">
               <SubscribeForm source="ana-sayfa" />
