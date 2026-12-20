@@ -71,13 +71,7 @@ export default function AboutPage() {
           aria-hidden="true"
           className="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-blue-600 sm:h-36 sm:w-36 dark:bg-blue-200"
         >
-          <img
-            src="/hakkinda-virgul.png"
-            alt=""
-            width={248}
-            height={400}
-            className="h-3/5 w-auto"
-          />
+          <img src="/virgul.svg" alt="" width={248} height={400} className="h-3/5 w-auto" />
         </span>
         <div className="space-y-2">
           <p className="text-sm font-semibold text-blue-600">Hakkımızda</p>
