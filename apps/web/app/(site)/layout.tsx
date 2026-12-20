@@ -121,6 +121,24 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
           </div>
         </div>
       </header>
+      <div className="border-b border-blue-100 bg-blue-50 text-blue-900">
+        <p className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-6 py-2 text-xs sm:text-sm">
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2 w-2 animate-pulse rounded-full bg-green-500"
+            />
+            Haberler kaynaklardan anlık olarak, 10 dakikada bir otomatik çekilir.
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true">✦</span>
+            Bu site tamamıyla yapay zekâ tarafından yapılmıştır.
+          </span>
+          <Link href="/hakkinda" className="font-semibold underline underline-offset-2">
+            Ayrıntılar
+          </Link>
+        </p>
+      </div>
       <main className="site-main mx-auto w-full max-w-5xl flex-1 px-6 py-10">
         <InstallBanner />
         {children}
@@ -146,8 +164,8 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             Podcast
           </a>
           <p className="w-full text-xs text-gray-500">
-            Bu sitede yer alan hiçbir bilgi yatırım tavsiyesi değildir. Bu site yapay zekâ
-            tarafından yapılmıştır.{" "}
+            Bu sitede yer alan hiçbir bilgi yatırım tavsiyesi değildir. Haberler 10 dakikada bir
+            otomatik çekilir. Bu site tamamıyla yapay zekâ tarafından yapılmıştır.{" "}
             <Link href="/hakkinda#yasal-uyari" className="underline">
               Yasal uyarı
             </Link>
