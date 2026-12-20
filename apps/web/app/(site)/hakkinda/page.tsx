@@ -108,7 +108,7 @@ export default function AboutPage() {
         <ol className="list-decimal space-y-2 pl-5">
           <li>
             Haberler, güvenilir haber siteleri, şirket blogları ve resmî duyurulardan gün boyunca
-            otomatik olarak toplanır.
+            anlık olarak, 10 dakikada bir otomatik toplanır.
           </li>
           <li>
             Aynı olayı anlatan haberler tek başlık altında birleştirilir; böylece aynı haberi
