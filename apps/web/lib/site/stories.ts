@@ -290,3 +290,48 @@ export async function listPublicStoriesBySlugs(db: Database, slugs: string[]) {
     with: cardRelations,
   });
 }
+
+/**
+ * Hisse grafiğindeki haber işaretleri için: şirketi anan, verilen tarihten
+ * sonra yayımlanmış haberlerin yalnız başlığı, bağlantısı ve önem bilgisi.
+ */
+export async function listCompanyNewsMarks(
+  db: Database,
+  aliases: string[],
+  since: Date,
+  limit = 400,
+) {
+  if (aliases.length === 0) return [];
+  const pattern = aliasPattern(aliases);
+  const rows = await db
+    .select({
+      slug: stories.slug,
+      title: storySummaries.title,
+      publishedAt: stories.publishedAt,
+      marketMoving: storySummaries.marketMoving,
+    })
+    .from(storySummaries)
+    .innerJoin(stories, eq(storySummaries.storyId, stories.id))
+    .where(
+      and(
+        isPublic,
+        eq(storySummaries.lang, "tr"),
+        gte(stories.publishedAt, since),
+        sql`(${storySummaries.title} ~ ${pattern} or ${storySummaries.whatHappened} ~ ${pattern})`,
+      ),
+    )
+    .orderBy(desc(stories.publishedAt))
+    .limit(limit);
+  return rows.flatMap((row) =>
+    row.publishedAt
+      ? [
+          {
+            slug: row.slug,
+            title: row.title,
+            publishedAt: row.publishedAt.getTime(),
+            marketMoving: row.marketMoving,
+          },
+        ]
+      : [],
+  );
+}
