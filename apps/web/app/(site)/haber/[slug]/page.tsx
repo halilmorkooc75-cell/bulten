@@ -8,6 +8,7 @@ import { CompanyInfobox } from "@/components/site/company-card";
 import { formatDateTime, hostname } from "@/components/site/format";
 import { SpeakSection } from "@/components/site/listen-button";
 import { ReadingRecorder } from "@/components/site/reading-recorder";
+import { StreakRecorder } from "@/components/site/reading-streak";
 import { ReportStory } from "@/components/site/report-story";
 import { SaveButton } from "@/components/site/save-button";
 import { ShareButtons } from "@/components/site/share-buttons";
@@ -97,6 +98,7 @@ export default async function StoryPage({ params }: Params) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       {member && <ReadingRecorder categories={readCategories} />}
+      <StreakRecorder />
       <header className="space-y-3">
         {story.publishedAt && (
           <time dateTime={story.publishedAt.toISOString()} className="block text-sm text-gray-500">

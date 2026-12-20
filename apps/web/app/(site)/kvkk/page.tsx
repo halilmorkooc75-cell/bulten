@@ -19,7 +19,7 @@ const CONTROLLER = {
   email: "bulteninvesting@gmail.com",
 };
 
-const LAST_UPDATED = "19 Aralık 2026";
+const LAST_UPDATED = "20 Aralık 2026";
 
 const contactLink = (
   <a href={`mailto:${CONTROLLER.email}`} className="text-blue-700 underline">
@@ -305,6 +305,12 @@ export default function KvkkPage() {
           yalnız sayfa açılırken gelir ve kaydedilmez. En fazla 180 gün saklanır, çıkış yaptığınızda
           silinir. &ldquo;Senin için&rdquo; sayfasındaki &ldquo;Okuduğum konuları hatırla&rdquo;
           kutusuyla kapatabilir ya da sıfırlayabilirsiniz.
+        </li>
+        <li>
+          <strong>Okuma serisi</strong> (tarayıcı belleği): üst üste kaç gün haber okuduğunuzu
+          gösteren rozet için yalnız son okuma gününüz, seri uzunluğu ve en uzun seriniz kendi
+          tarayıcınızda tutulur. Hangi haberi okuduğunuz tutulmaz ve bu bilgi sunucularımıza
+          gönderilmez. Başlıktaki rozete tıklayıp &ldquo;Seriyi sil&rdquo; ile silebilirsiniz.
         </li>
         <li>
           <strong>Service worker</strong>: siteyi uygulama gibi kurabilmeniz ve bildirimlerin
