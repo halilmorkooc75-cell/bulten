@@ -282,6 +282,15 @@ export async function listSavedStories(db: Database, subscriberId: string, limit
   return ids.flatMap((id) => rows.filter((row) => row.id === id));
 }
 
+/** Verilen slug'lardaki yayında haberler, kart bilgileriyle (sıra korunmaz). */
+export async function listPublicStoriesBySlugs(db: Database, slugs: string[]) {
+  if (slugs.length === 0) return [];
+  return db.query.stories.findMany({
+    where: and(isPublic, inArray(stories.slug, slugs)),
+    with: cardRelations,
+  });
+}
+
 /**
  * Hisse grafiğindeki haber işaretleri için: şirketi anan, verilen tarihten
  * sonra yayımlanmış haberlerin yalnız başlığı, bağlantısı ve önem bilgisi.
