@@ -325,7 +325,8 @@ export default function KvkkPage() {
         (ör. açılan haberin bağlantısı) sunucumuza bildirilir ve o günün toplam görüntülenme sayısı
         bir artırılır. Bu sayım için çerez kullanılmaz; IP adresiniz, tarayıcı bilginiz veya
         hesabınız bu sayılarla ilişkilendirilmez ve saklanmaz. Tutulan sayılar sizi tanımlamaya
-        elverişli olmadığından kişisel veri değildir.
+        elverişli olmadığından kişisel veri değildir. Haberlerin bu toplam sayıları, sitedeki
+        &quot;En çok okunanlar&quot; listesinde herkese açık olarak gösterilir.
       </p>
 
       <h2 id="saklama">8. Saklama süreleri</h2>

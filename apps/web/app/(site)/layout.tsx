@@ -67,6 +67,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
                 Senin için
               </Link>
             )}
+            <Link href="/en-cok-okunanlar" className="hover:text-gray-950">
+              En çok okunanlar
+            </Link>
             <Link href="/bultenler" className="hover:text-gray-950">
               Bülten arşivi
             </Link>
@@ -78,6 +81,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             </Link>
             <Link href="/hisse-panosu" className="hover:text-gray-950">
               Hisse panosu
+            </Link>
+            <Link href="/yatirimlar" className="hover:text-gray-950">
+              Yatırımlar
             </Link>
             <Link href="/ai-tarihi" className="hover:text-gray-950">
               AI tarihi
