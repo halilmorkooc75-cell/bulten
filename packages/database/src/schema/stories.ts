@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, tsvector, updatedAt } from "./columns";
 import { storyStatus } from "./enums";
+import { storyThreads } from "./threads";
 
 export const EMBEDDING_DIMENSIONS = 1024;
 
@@ -37,6 +38,10 @@ export const stories = pgTable(
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     /** Web sitesinde yayınlandığı an (editör onayından sonra). */
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** Haberin ait olduğu hikâye (zaman çizelgesi); tek başına bir haberse null. */
+    threadId: uuid("thread_id").references(() => storyThreads.id, { onDelete: "set null" }),
+    /** Worker bu haberi hikâyelere bağlamayı denediği an; yeniden denenmez. */
+    threadCheckedAt: timestamp("thread_checked_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -44,6 +49,7 @@ export const stories = pgTable(
     uniqueIndex("stories_slug_key").on(t.slug),
     index("stories_status_score_idx").on(t.status, t.importanceScore),
     index("stories_published_at_idx").on(t.publishedAt),
+    index("stories_thread_id_idx").on(t.threadId),
   ],
 );
 

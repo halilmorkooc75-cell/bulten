@@ -20,12 +20,14 @@ import {
   SourceLine,
   titleColor,
 } from "@/components/site/story-card";
+import { StoryTimeline, threadSpan } from "@/components/site/story-timeline";
 import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
 import { speechParts } from "@/lib/site/speech";
 import { getPublicStory } from "@/lib/site/stories";
+import { getThreadOfStory } from "@/lib/site/threads";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -64,6 +66,7 @@ export default async function StoryPage({ params }: Params) {
   ]);
   const summary = story?.summaries[0];
   if (!story || !summary) notFound();
+  const thread = await getThreadOfStory(getDb(), story.threadId).catch(() => null);
   // "Senin için" sırası: yalnız üyelerde, okunan haberin kategorileri kendi tarayıcısında sayılır.
   const readCategories = story.storyTags
     .filter(({ tag }) => tag.isCategory)
@@ -143,6 +146,23 @@ export default async function StoryPage({ params }: Params) {
       </section>
       <AiInsight summary={summary} en={en} open />
       <StoryAsk slug={story.slug} />
+      {thread && (
+        <section aria-label="Hikâyenin gelişmeleri" className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+            Bu hikâyenin gelişmeleri
+            <span className="ml-2 font-normal normal-case tracking-normal">
+              {threadSpan(thread.items)}
+            </span>
+          </h2>
+          <StoryTimeline items={thread.items} currentId={story.id} />
+          <Link
+            href={`/hikaye/${thread.slug}`}
+            className="inline-block text-sm font-medium text-blue-700 hover:underline"
+          >
+            Hikâyenin tamamı →
+          </Link>
+        </section>
+      )}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
           {story.rawItems.length > 1 ? "Kaynaklar" : "Kaynak"}

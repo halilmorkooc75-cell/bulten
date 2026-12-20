@@ -9,7 +9,7 @@ const PUBLIC_STATUSES = ["approved", "published"] as const;
 export const FEED_PAGE_SIZE = 30;
 
 // Özeti olmayan hikâye sitede gösterilmez (editör onayından önce kart yazılmamış olabilir).
-const isPublic = and(
+export const isPublic = and(
   inArray(stories.status, [...PUBLIC_STATUSES]),
   isNotNull(stories.publishedAt),
   exists(
@@ -49,6 +49,8 @@ const cardRelations = {
     orderBy: desc(storySummaries.lang),
   },
   storyTags: { with: { tag: true } },
+  // Kartta "Hikâye · N gelişme" bağlantısı için.
+  thread: { columns: { slug: true, storyCount: true } },
   // Kartta "Kaynak: ..." satırı için ana linkin hangi kaynaktan geldiği.
   rawItems: {
     columns: { id: true, url: true },

@@ -25,6 +25,9 @@ import { claimDueIssues, sendIssue, sendTestIssue } from "./pipeline/send-issue"
 import { summarizeStoriesInBatches, summarizeStory } from "./pipeline/summarize";
 import { publishWithoutSummary, upgradeFallbackSummaries } from "./pipeline/fallback";
 import { checkFeedHealth } from "./pipeline/health";
+import { assignStoryThreads } from "./pipeline/threads";
+import { GeminiClient } from "./ai/gemini";
+import { GeminiThreadJudge } from "./ai/threads";
 import { Redis } from "ioredis";
 
 /**
@@ -197,6 +200,27 @@ async function keepFeedFlowing() {
 }
 
 /** Uzun süredir yeni haber yoksa yöneticiyi e-postayla uyarır. */
+/**
+ * Aynı olayın gelişmelerini tek "hikâye" (zaman çizelgesi) altında toplar.
+ * Gemini varsa adayları tek istekte onaylatır; yoksa yalnız çok benzer başlıklar bağlanır.
+ */
+async function storyThreads() {
+  if (aiUnavailable) {
+    console.log("[hikâye] yapay zekâ bu turda yoğun; hikâye eşleştirme sonraki çalışmaya kaldı");
+    return;
+  }
+  const judge = env.GEMINI_API_KEY
+    ? new GeminiThreadJudge(new GeminiClient(env.GEMINI_API_KEY), env.GEMINI_MODEL)
+    : null;
+  const report = await assignStoryThreads(db, { judge });
+  if (report.checked > 0 || report.asked > 0) {
+    console.log(
+      `[hikâye] ${report.checked} haber denendi, ${report.asked} çift soruldu, ` +
+        `${report.created} yeni hikâye, ${report.joined} haber mevcut hikâyeye eklendi`,
+    );
+  }
+}
+
 async function feedHealth() {
   const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2, lazyConnect: true });
   try {
@@ -359,6 +383,7 @@ try {
   await step("toplama", ingest);
   await step("özetleme", summarize);
   await step("akış güvencesi", keepFeedFlowing);
+  await step("hikâyeler", storyThreads);
   await step("anlık bildirimler", sendPush);
   await step("anlık e-postalar", sendInstant);
   await step("sesli bülten", dailyPodcast);
