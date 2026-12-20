@@ -10,7 +10,18 @@ import {
   recordPageView,
   topPages,
 } from "@/lib/page-views";
+import { formatReads, mostReadStories, periodFromParam } from "@/lib/site/most-read";
 import { connectTestDatabase, databaseUrl } from "./helpers";
+
+describe("en çok okunanlar", () => {
+  it("dönem parametresini çözer, bilinmeyende haftaya döner", () => {
+    expect(periodFromParam(undefined)).toBe("hafta");
+    expect(periodFromParam("gun")).toBe("gun");
+    expect(periodFromParam("ay")).toBe("ay");
+    expect(periodFromParam("toString")).toBe("hafta");
+    expect(formatReads(1234)).toBe("1.234 okunma");
+  });
+});
 
 describe("görüntülenme yolu", () => {
   it("sorgu dizesini ve sondaki eğik çizgiyi atar", () => {
@@ -106,5 +117,10 @@ describe.skipIf(!databaseUrl)("görüntülenme sayaçları", () => {
 
     const onlyStories = await topPages(conn.db, { days: 7, limit: 10, onlyStories: true });
     expect(onlyStories.map((p) => p.path)).toEqual([storyPath]);
+
+    const mostRead = await mostReadStories(conn.db, { days: 7, limit: 10 });
+    expect(mostRead).toHaveLength(1);
+    expect(mostRead[0]!.story.slug).toBe(story!.slug);
+    expect(mostRead[0]!.views).toBe(2);
   });
 });

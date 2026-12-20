@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: siteUrl("/ai-tarihi"), changeFrequency: "yearly" },
     { url: siteUrl("/modeller"), changeFrequency: "weekly" },
     { url: siteUrl("/sozluk"), changeFrequency: "monthly" },
+    { url: siteUrl("/en-cok-okunanlar"), changeFrequency: "daily" },
     { url: siteUrl("/hakkinda"), changeFrequency: "yearly" },
     { url: siteUrl("/kvkk"), changeFrequency: "yearly" },
     { url: siteUrl("/uygulama"), changeFrequency: "yearly" },
