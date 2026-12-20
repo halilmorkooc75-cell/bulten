@@ -43,7 +43,7 @@ export type AskResult =
 
 const globalForRedis = globalThis as unknown as { bultenAskRedis?: Redis };
 
-function redis(): Redis {
+export function redis(): Redis {
   if (!globalForRedis.bultenAskRedis) {
     const { REDIS_URL } = parseEnv(["REDIS_URL"]);
     globalForRedis.bultenAskRedis = new Redis(REDIS_URL, {
@@ -54,10 +54,10 @@ function redis(): Redis {
   return globalForRedis.bultenAskRedis;
 }
 
-const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+export const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 
 /** Sayacı bir artırır; süre dolunca kendiliğinden silinir. Sınır aşıldıysa true. */
-async function overLimit(client: Redis, key: string, limit: number, ttlSeconds: number) {
+export async function overLimit(client: Redis, key: string, limit: number, ttlSeconds: number) {
   const [[, value]] = (await client.multi().incr(key).expire(key, ttlSeconds, "NX").exec()) as [
     [Error | null, number],
   ];
@@ -66,7 +66,7 @@ async function overLimit(client: Redis, key: string, limit: number, ttlSeconds: 
 
 const GDELT = "https://api.gdeltproject.org/api/v2/doc/doc";
 
-async function callGemini(apiKey: string, body: Record<string, unknown>) {
+export async function callGemini(apiKey: string, body: Record<string, unknown>) {
   const response = await fetch(ENDPOINT, {
     method: "POST",
     headers: {

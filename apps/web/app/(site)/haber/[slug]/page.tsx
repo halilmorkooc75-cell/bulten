@@ -11,6 +11,7 @@ import { ReadingRecorder } from "@/components/site/reading-recorder";
 import { ReportStory } from "@/components/site/report-story";
 import { SaveButton } from "@/components/site/save-button";
 import { ShareButtons } from "@/components/site/share-buttons";
+import { StoryAsk } from "@/components/site/story-ask";
 import {
   Parallel,
   AiInsight,
@@ -141,6 +142,7 @@ export default async function StoryPage({ params }: Params) {
         </p>
       </section>
       <AiInsight summary={summary} en={en} open />
+      <StoryAsk slug={story.slug} />
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
           {story.rawItems.length > 1 ? "Kaynaklar" : "Kaynak"}
