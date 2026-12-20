@@ -9,6 +9,7 @@ import { CompanyFollow } from "@/components/site/company-follow";
 import { CompanySearch } from "@/components/site/company-search";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { formatLongDate } from "@/components/site/format";
+import { NewsStockChart } from "@/components/site/news-stock-chart";
 import { StockChart } from "@/components/site/stock-chart";
 import { StoryCard } from "@/components/site/story-card";
 import { getDb } from "@/lib/db";
@@ -27,8 +28,9 @@ import {
   type CompanyReportRow,
 } from "@/lib/site/companies";
 import { siteUrl } from "@/lib/site/request";
+import { markNewsDays } from "@/lib/site/news-days";
 import { getStockChart } from "@/lib/site/stocks";
-import { listStoriesMentioning, searchStories } from "@/lib/site/stories";
+import { listCompanyNewsMarks, listStoriesMentioning, searchStories } from "@/lib/site/stories";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -363,13 +365,17 @@ export default async function CompanyPage({
 
   const db = getDb();
   const hasStock = company.status === "public" && !!company.ticker;
-  const [financials, reports, news, stock, found] = await Promise.all([
+  const yearAgo = new Date(Date.now() - 370 * 24 * 60 * 60 * 1000);
+  const [financials, reports, news, stock, found, yearChart, newsMarks] = await Promise.all([
     company.secCik ? getCompanyFinancials(db, company.slug) : Promise.resolve([]),
     company.secCik ? listCompanyReports(db, company.slug) : Promise.resolve([]),
     listStoriesMentioning(db, company.aliases, 6),
     hasStock ? getStockChart(company.ticker!) : Promise.resolve(null),
     query ? searchStories(db, query, 20, { aliases: company.aliases }) : Promise.resolve(null),
+    hasStock ? getStockChart(company.ticker!, "1y") : Promise.resolve(null),
+    hasStock ? listCompanyNewsMarks(db, company.aliases, yearAgo) : Promise.resolve([]),
   ]);
+  const newsDays = yearChart ? markNewsDays(yearChart.points, newsMarks) : [];
   const latestWithEps = financials.find((row) => row.epsDiluted !== null);
 
   return (
@@ -410,6 +416,27 @@ export default async function CompanyPage({
               gecikmelidir. Fiyat kartları ve F/K Yahoo Finance verisiyle dakikada bir güncellenir.
               F/K oranı, güncel fiyatın son mali yılın hisse başı kârına bölünmesiyle hesaplanır.
               Yatırım tavsiyesi değildir.
+            </p>
+          </section>
+        )}
+
+        {hasStock && yearChart && (
+          <section className="space-y-3">
+            <SectionTitle>Haberler ve hisse fiyatı</SectionTitle>
+            <p className="text-sm text-gray-600">
+              {company.name} ile ilgili haber çıkan günler grafikte işaretli. Bir noktaya basınca o
+              günün haberleri ve hissenin o günkü değişimi görünür.
+            </p>
+            <NewsStockChart
+              ticker={yearChart.ticker}
+              currency={yearChart.currency}
+              points={yearChart.points}
+              days={newsDays}
+            />
+            <p className="text-xs text-gray-500">
+              Günlük kapanış fiyatları Yahoo Finance verisidir. Borsa kapandıktan sonra ya da hafta
+              sonu çıkan haber, bir sonraki işlem gününe işaretlenir. Haberle fiyat hareketi
+              arasında bir bağ olduğu anlamına gelmez; yatırım tavsiyesi değildir.
             </p>
           </section>
         )}
