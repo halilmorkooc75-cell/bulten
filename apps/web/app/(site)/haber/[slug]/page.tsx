@@ -11,6 +11,7 @@ import { ReadingRecorder } from "@/components/site/reading-recorder";
 import { ReportStory } from "@/components/site/report-story";
 import { SaveButton } from "@/components/site/save-button";
 import { ShareButtons } from "@/components/site/share-buttons";
+import { SourceCompare } from "@/components/site/source-compare";
 import { StoryAsk } from "@/components/site/story-ask";
 import {
   Parallel,
@@ -24,6 +25,7 @@ import { SubscribeSection } from "@/components/site/subscribe-form";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site/request";
+import { getSourceComparison } from "@/lib/site/source-compare";
 import { speechParts } from "@/lib/site/speech";
 import { getPublicStory } from "@/lib/site/stories";
 
@@ -64,6 +66,11 @@ export default async function StoryPage({ params }: Params) {
   ]);
   const summary = story?.summaries[0];
   if (!story || !summary) notFound();
+  // Aynı olayı anlatan diğer kaynaklar; bulunamazsa ya da sorgu hata verirse bölüm gizlenir.
+  const comparison = await getSourceComparison(getDb(), story).catch((error: unknown) => {
+    console.warn("[karsilastir] kaynaklar bulunamadı", error);
+    return [];
+  });
   // "Senin için" sırası: yalnız üyelerde, okunan haberin kategorileri kendi tarayıcısında sayılır.
   const readCategories = story.storyTags
     .filter(({ tag }) => tag.isCategory)
@@ -143,6 +150,7 @@ export default async function StoryPage({ params }: Params) {
       </section>
       <AiInsight summary={summary} en={en} open />
       <StoryAsk slug={story.slug} />
+      <SourceCompare slug={story.slug} columns={comparison} />
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
           {story.rawItems.length > 1 ? "Kaynaklar" : "Kaynak"}
