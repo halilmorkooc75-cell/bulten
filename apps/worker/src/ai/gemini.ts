@@ -6,6 +6,7 @@ import {
   type IntroResult,
   type IntroWriter,
 } from "./intro";
+import { cardHasForeignScript } from "./language";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
 import {
   CATEGORY_SLUGS,
@@ -242,6 +243,9 @@ export class GeminiSummarizer implements Summarizer, BatchSummarizer {
     });
     const card = CardSchema.safeParse(parseJson(result.text));
     if (!card.success) throw new Error("Gemini çıktısı şemaya uymadı");
+    if (cardHasForeignScript(card.data)) {
+      throw new SummaryRejectedError("Gemini kartı Türkçeye çevirmeden döndürdü");
+    }
     return { output: toOutput(card.data), model: result.model, usage: result.usage };
   }
 
@@ -272,7 +276,13 @@ export class GeminiSummarizer implements Summarizer, BatchSummarizer {
     const byNo = new Map(parsed.data.cards.map((card) => [Math.round(card.no), card]));
     return inputs.map((_, index) => {
       const card = byNo.get(index + 1);
-      return card ? { output: toOutput(card), model: result.model, usage: share } : null;
+      if (!card) return null;
+      // Kaynağın dilinde (Çince, Korece…) kalan kart yayımlanmaz; hikâye sonra yeniden denenir.
+      if (cardHasForeignScript(card)) {
+        console.warn(`[gemini] ${index + 1}. kart Türkçeye çevrilmemiş geldi; atlandı`);
+        return null;
+      }
+      return { output: toOutput(card), model: result.model, usage: share };
     });
   }
 }

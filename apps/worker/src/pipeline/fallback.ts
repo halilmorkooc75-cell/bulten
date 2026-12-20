@@ -1,12 +1,18 @@
 import { englishCopy } from "./english";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { schema, type Database } from "@bulten/database";
+import { FOREIGN_SCRIPT_PATTERN } from "../ai/language";
 import type { BatchSummarizer } from "../ai/types";
 import { cleanText } from "./normalize";
 import { rescoreStory } from "./rescore";
 import { prepareStory, saveSummary } from "./summarize";
 
 const { rawItems, sources, stories, storySummaries } = schema;
+
+/** Gövdede 4 ya da daha fazla Çince/Japonca/Korece karakter (bkz. hasForeignScript). */
+const FOREIGN_BODY_PATTERN = Array(4).fill(FOREIGN_SCRIPT_PATTERN).join(".*");
+/** Çevrilmeden yayımlanmış kartlar için geriye bakılan süre (geçici kartlardan daha uzun). */
+const FOREIGN_LOOKBACK_MS = 30 * 86_400_000;
 
 /**
  * Yapay zekâ özeti yapılamadığında haberin kaynak metninden hazırlanan geçici
@@ -48,6 +54,9 @@ export async function publishWithoutSummary(
         eq(stories.status, "new"),
         lt(stories.firstSeenAt, new Date(now.getTime() - options.olderThanMs)),
         gte(stories.firstSeenAt, new Date(now.getTime() - options.lookbackMs)),
+        // Başlığı Çince/Korece/Japonca olan haber çevrilmeden yayımlanmaz;
+        // yapay zekâ Türkçe özetini hazırlayana kadar bekler.
+        sql`not exists (select 1 from ${rawItems} where ${rawItems.storyId} = ${stories.id} and ${rawItems.title} ~ ${FOREIGN_SCRIPT_PATTERN})`,
       ),
     )
     .orderBy(desc(stories.importanceScore), asc(stories.firstSeenAt))
@@ -104,7 +113,8 @@ export async function publishWithoutSummary(
 }
 
 /**
- * Geçici kartla yayınlanmış haberleri yapay zekâ ile Türkçe özetler. Editörün
+ * Geçici kartla yayınlanmış haberleri ve kaynağın dilinde (Çince, Korece…)
+ * kalmış kartları yapay zekâ ile Türkçe özetler. Editörün
  * elle düzenlediği kartlara dokunulmaz. Sağlayıcı hâlâ yoğunsa hata fırlatır;
  * kartlar bir sonraki turda yeniden denenir.
  */
@@ -123,13 +133,28 @@ export async function upgradeFallbackSummaries(
     )
     .where(
       and(
-        eq(storySummaries.model, FALLBACK_SUMMARY_MODEL),
+        or(
+          and(
+            eq(storySummaries.model, FALLBACK_SUMMARY_MODEL),
+            gte(stories.firstSeenAt, new Date(now.getTime() - options.lookbackMs)),
+          ),
+          and(
+            or(
+              sql`${storySummaries.title} ~ ${FOREIGN_SCRIPT_PATTERN}`,
+              sql`${storySummaries.whatHappened} ~ ${FOREIGN_BODY_PATTERN}`,
+            ),
+            gte(stories.firstSeenAt, new Date(now.getTime() - FOREIGN_LOOKBACK_MS)),
+          ),
+        ),
         eq(storySummaries.editedByEditor, false),
         inArray(stories.status, ["approved", "published"]),
-        gte(stories.firstSeenAt, new Date(now.getTime() - options.lookbackMs)),
       ),
     )
-    .orderBy(desc(stories.importanceScore))
+    // Önce geçici kartlar, sonra çevrilmemiş kartlar; her grupta önemliler önce.
+    .orderBy(
+      desc(sql`${storySummaries.model} = ${FALLBACK_SUMMARY_MODEL}`),
+      desc(stories.importanceScore),
+    )
     .limit(options.limit);
 
   const ready = [];

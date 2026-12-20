@@ -346,4 +346,53 @@ describe.skipIf(!url)("ingest and summarize pipeline", () => {
     expect(story?.publishedAt?.getTime()).toBe(later.getTime());
     expect(story?.llmImportance).toBe(4);
   });
+  it("keeps a Korean-titled story off the feed and re-translates a card left in Korean", async () => {
+    const title = `${uniq()} 부산시, 공무원 개발 AI 서비스로 행정 혁신 추진`;
+    const { newStoryIds } = await ingestItems(
+      conn.db,
+      blog,
+      [{ url: `https://example.com/${run}/korean`, title, content: "<p>부산광역시 공무원</p>" }],
+      now,
+    );
+    const storyId = newStoryIds[0]!;
+    const later = new Date(now.getTime() + 60 * 60_000);
+
+    await publishWithoutSummary(conn.db, {
+      olderThanMs: 30 * 60_000,
+      lookbackMs: 86_400_000,
+      limit: 1000,
+      now: later,
+    });
+    let story = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, storyId) });
+    expect(story?.status).toBe("new");
+
+    // Eski hata: model başlığı Korece bıraktı ve kart yayımlandı.
+    await summarizeStory(conn.db, new FakeSummarizer(), storyId, {
+      dailyBudgetUsd: 1000,
+      autoPublish: true,
+      now: later,
+    });
+
+    const turkish: BatchSummarizer = {
+      summarizeMany: async (inputs) =>
+        Promise.all(
+          inputs.map(async (input) => {
+            const result = await new FakeSummarizer().summarize(input);
+            return { ...result, output: { ...result.output, title: "Busan'da yapay zekâ" } };
+          }),
+        ),
+    };
+    const upgraded = await upgradeFallbackSummaries(conn.db, turkish, {
+      lookbackMs: 86_400_000,
+      limit: 1000,
+      now: later,
+    });
+    expect(upgraded).toBeGreaterThanOrEqual(1);
+    const summary = await conn.db.query.storySummaries.findFirst({
+      where: eq(schema.storySummaries.storyId, storyId),
+    });
+    expect(summary?.title).toBe("Busan'da yapay zekâ");
+    story = await conn.db.query.stories.findFirst({ where: eq(schema.stories.id, storyId) });
+    expect(story?.status).toBe("approved");
+  });
 });
