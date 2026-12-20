@@ -77,6 +77,29 @@ describe("GeminiSummarizer", () => {
     expect(body.system_instruction).toContain("Türkçe");
   });
 
+  it("rejects a card left in Korean or Chinese", async () => {
+    const korean = { ...card, title: "신한카드, 에이전틱 AI 생태계 공로로 부총리 표창 수상" };
+    const summarizer = new GeminiSummarizer(
+      new GeminiClient("key", fakeFetch(interaction(JSON.stringify(korean)))),
+      "gemini-3.5-flash-lite",
+    );
+    await expect(summarizer.summarize(input("Example"))).rejects.toBeInstanceOf(
+      SummaryRejectedError,
+    );
+
+    const chinese = { ...card, no: 2, whatHappened: "百度发布了新的人工智能模型，性能大幅提升。" };
+    const batch = new GeminiSummarizer(
+      new GeminiClient(
+        "key",
+        fakeFetch(interaction(JSON.stringify({ cards: [{ ...card, no: 1 }, chinese] }))),
+      ),
+      "gemini-3.5-flash-lite",
+    );
+    const results = await batch.summarizeMany([input("A"), input("B")]);
+    expect(results[0]?.output.title).toBe("Örnek model duyuruldu");
+    expect(results[1]).toBeNull();
+  });
+
   it("summarizes many stories in one request and matches cards by number", async () => {
     const cards = [
       { ...card, no: 2, title: "İkinci", marketMoving: undefined },
