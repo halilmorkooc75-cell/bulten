@@ -3,9 +3,11 @@ import Link from "next/link";
 import { getCompany } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
 import { CategoryNav, CompanyNav, Feed, Pagination, pageFromParam } from "@/components/site/feed";
+import { MostReadBox } from "@/components/site/most-read-box";
 import { SubscribeForm } from "@/components/site/subscribe-form";
 import { getCurrentMember } from "@/lib/auth/member-session";
 import { getDb } from "@/lib/db";
+import { mostReadStories } from "@/lib/site/most-read";
 import { formatDuration, latestPodcastEpisode } from "@/lib/site/podcast";
 import { listFeed, listPublicCategories } from "@/lib/site/stories";
 
@@ -19,11 +21,12 @@ export default async function HomePage({
   const page = pageFromParam(params.sayfa);
   const company = params.sirket ? getCompany(params.sirket) : undefined;
   const db = getDb();
-  const [feed, categories, member, podcast] = await Promise.all([
+  const [feed, categories, member, podcast, mostRead] = await Promise.all([
     listFeed(db, { page, companyAliases: company?.aliases }),
     listPublicCategories(db),
     getCurrentMember(),
     page === 1 ? latestPodcastEpisode(db).catch(() => null) : null,
+    page === 1 && !company ? mostReadStories(db, { days: 7, limit: 5 }).catch(() => []) : [],
   ]);
 
   return (
@@ -73,6 +76,7 @@ export default async function HomePage({
           </Link>
         </p>
       )}
+      {mostRead.length > 0 && <MostReadBox items={mostRead} />}
       {feed.stories.length === 0 ? (
         <p className="text-gray-600">
           {company

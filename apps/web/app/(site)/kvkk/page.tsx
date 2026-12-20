@@ -233,7 +233,10 @@ export default function KvkkPage() {
         ürünlerini geliştirmek için kullanabileceğinden bu kutuya kişisel bilgi yazmayınız. Aynı
         soru yeniden sorulduğunda Google&apos;a tekrar gitmemek için soru ve yanıt en çok 6 saat
         Upstash&apos;te saklanır. Kötüye kullanımı önlemek için IP adresinizin geri döndürülemez
-        özeti (açık hâli değil) ve soru sayınız en çok 24 saat tutulup kendiliğinden silinir.
+        özeti (açık hâli değil) ve soru sayınız en çok 24 saat tutulup kendiliğinden silinir. Haber
+        sayfalarındaki &quot;Bu haber hakkında yapay zekâya sor&quot; kutusu da aynı şekilde
+        çalışır: soru, haberin özetiyle birlikte Google&apos;a (Gemini API) gönderilir, internette
+        arama yapılmaz; soru ve yanıt en çok 24 saat Upstash&apos;te saklanır.
       </p>
 
       <h2 id="bildirimler">5. Telefon ve tarayıcı bildirimleri</h2>
@@ -319,7 +322,8 @@ export default function KvkkPage() {
         (ör. açılan haberin bağlantısı) sunucumuza bildirilir ve o günün toplam görüntülenme sayısı
         bir artırılır. Bu sayım için çerez kullanılmaz; IP adresiniz, tarayıcı bilginiz veya
         hesabınız bu sayılarla ilişkilendirilmez ve saklanmaz. Tutulan sayılar sizi tanımlamaya
-        elverişli olmadığından kişisel veri değildir.
+        elverişli olmadığından kişisel veri değildir. Haberlerin bu toplam sayıları, sitedeki
+        &quot;En çok okunanlar&quot; listesinde herkese açık olarak gösterilir.
       </p>
 
       <h2 id="saklama">8. Saklama süreleri</h2>
