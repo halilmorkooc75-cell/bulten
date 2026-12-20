@@ -2,6 +2,14 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { EarningsEvent } from "@/lib/site/earnings";
+import {
+  AI_EVENTS,
+  eventsInMonth,
+  eventsOn,
+  formatEventRange,
+  upcomingEvents,
+  type AiEvent,
+} from "@/lib/site/ai-events";
 import { modelHistory, type Release } from "@/lib/site/model-history";
 
 const recent: readonly Release[] = [
@@ -94,6 +102,7 @@ export default function Calendar() {
   const [company, setCompany] = useState("");
   const [showModels, setShowModels] = useState(true);
   const [showEarnings, setShowEarnings] = useState(true);
+  const [showEvents, setShowEvents] = useState(true);
   const [earnings, setEarnings] = useState<EarningsEvent[]>([]);
   useEffect(() => {
     fetch("/api/bilanco-takvimi")
@@ -113,6 +122,46 @@ export default function Calendar() {
     ? earnings.filter((e) => !company || e.name === company)
     : [];
   const earningsRows = earningsFiltered.filter((e) => e.date.startsWith(month));
+  const eventsFiltered = showEvents
+    ? AI_EVENTS.filter((e) => !company || e.company === company)
+    : [];
+  const eventRows = eventsInMonth(month, eventsFiltered);
+  const eventsAhead = upcomingEvents(today, eventsFiltered);
+  const eventsPast = eventsFiltered.filter((e) => e.end < today).reverse();
+  const eventLabel = (e: AiEvent) =>
+    e.kind === "research"
+      ? t("Akademik konferans", "Research conference")
+      : t("Sektör etkinliği", "Industry event");
+  const eventLine = (e: AiEvent) => (
+    <div
+      key={e.name}
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 py-3 text-sm"
+    >
+      <button
+        className="tabular-nums text-gray-600 hover:underline"
+        onClick={() => setChosen(e.start.slice(0, 7))}
+      >
+        {formatEventRange(e, en)}
+      </button>
+      <span className="text-gray-600">{en ? e.placeEn : e.place}</span>
+      <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs text-violet-800">
+        {eventLabel(e)}
+      </span>
+      {e.slug && e.company && (
+        <Link href={"/sirketler/" + e.slug} className="text-gray-600 hover:underline">
+          {e.company}
+        </Link>
+      )}
+      <a
+        className="font-semibold hover:underline sm:ml-auto"
+        href={e.url}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {e.name} ↗
+      </a>
+    </div>
+  );
   const upcoming = earningsFiltered.filter((e) => e.kind !== "reported" && e.date >= today);
   const listedEarnings = [
     ...upcoming,
@@ -133,7 +182,7 @@ export default function Calendar() {
   return (
     <section translate="no">
       <h1 className="text-3xl font-bold tracking-tight">
-        {t("Model çıkış takvimi", "Model release calendar")}
+        {t("Yapay zekâ takvimi", "AI calendar")}
       </h1>
       <p className="mt-2 text-sm text-gray-600">
         {t(
@@ -146,6 +195,15 @@ export default function Calendar() {
           'Sarı kutular halka açık şirketlerin bilanço açıklama günleridir. Geçmiş tarihler SEC\'e verilen sonuç bildiriminden (8-K) gelir; ileri tarihler şirket duyurduysa "resmî", duyurmadıysa geçen yılın aynı çeyreğine göre "tahmini" yazılır.',
           'Yellow boxes are earnings dates of public companies. Past dates come from results filings to the SEC (8-K); future dates are marked "confirmed" when the company announced them, otherwise "estimated" from the same quarter last year.',
         )}
+      </p>
+      <p className="mt-1 text-sm text-gray-600">
+        {t(
+          "Mor kutular yapay zekâ konferansları ve büyük teknoloji etkinlikleridir; tarihler etkinliğin resmî sitesinden alınır. ",
+          "Purple boxes are AI conferences and major tech events; dates come from each event's official site. ",
+        )}
+        <a href="#etkinlikler" className="font-semibold underline">
+          {t("Etkinlik listesi", "Event list")}
+        </a>
       </p>
       <div className="my-6 flex flex-wrap items-center gap-2">
         <button
@@ -188,6 +246,14 @@ export default function Calendar() {
           />
           {t("Bilanço tarihleri", "Earnings dates")}
         </label>
+        <label className={btn + " flex cursor-pointer items-center gap-2"}>
+          <input
+            type="checkbox"
+            checked={showEvents}
+            onChange={(e) => setShowEvents(e.target.checked)}
+          />
+          {t("Etkinlikler", "Events")}
+        </label>
         <select
           aria-label={t("Şirket", "Company")}
           className={btn + " bg-white"}
@@ -197,12 +263,19 @@ export default function Calendar() {
             setCompany(c);
             const last = releases.filter((r) => r[1] === c).at(-1)?.[0];
             const next = earnings.find((e) => e.name === c && e.date >= today)?.date;
-            const month = (showModels && last) || next || last;
+            const event = AI_EVENTS.find((e) => e.company === c && e.end >= today)?.start;
+            const month = (showModels && last) || next || event || last;
             if (c && month) setChosen(month.slice(0, 7));
           }}
         >
           <option value="">{t("Tüm şirketler", "All companies")}</option>
-          {[...new Set([...releases.map((r) => r[1]), ...earnings.map((e) => e.name)])]
+          {[
+            ...new Set([
+              ...releases.map((r) => r[1]),
+              ...earnings.map((e) => e.name),
+              ...AI_EVENTS.flatMap((e) => (e.company ? [e.company] : [])),
+            ]),
+          ]
             .sort()
             .map((c) => (
               <option key={c}>{c}</option>
@@ -268,11 +341,28 @@ export default function Calendar() {
                     {e.kind === "estimated" && <span className="font-normal sm:hidden"> ~</span>}
                   </a>
                 ))}
+              {eventsOn(key, eventRows).map((e) => (
+                <a
+                  key={e.name}
+                  href={e.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={eventLabel(e) + " · " + (en ? e.placeEn : e.place)}
+                  className="mt-1 block rounded border-l-2 border-violet-500 bg-violet-50 p-1 text-[10px] font-bold leading-tight wrap-anywhere hover:underline sm:text-xs"
+                >
+                  {key === e.start && (
+                    <span className="hidden font-normal text-gray-600 sm:block">
+                      {en ? e.placeEn : e.place}
+                    </span>
+                  )}
+                  {e.name}
+                </a>
+              ))}
             </div>
           );
         })}
       </div>
-      {!rows.length && !earningsRows.length && (
+      {!rows.length && !earningsRows.length && !eventRows.length && (
         <p className="my-4 text-sm text-gray-600">
           {t(
             "Bu ay için doğrulanmış bir kayıt yok.",
@@ -326,7 +416,34 @@ export default function Calendar() {
           ))}
         </details>
       )}
-      <details className="mt-6" open={!rows.length && !earningsRows.length}>
+      {showEvents && (
+        <details id="etkinlikler" className="mt-6 scroll-mt-24" open>
+          <summary className="cursor-pointer font-semibold">
+            {t("Konferanslar ve etkinlikler", "Conferences and events")} ({eventsFiltered.length})
+          </summary>
+          {!eventsFiltered.length && (
+            <p className="my-3 text-sm text-gray-600">
+              {t(
+                "Bu şirketin düzenlediği bir etkinlik listede yok.",
+                "No events organised by this company are listed.",
+              )}
+            </p>
+          )}
+          {eventsAhead.length > 0 && (
+            <h3 className="mt-6 border-b-2 border-gray-300 py-2 text-lg font-bold">
+              {t("Yaklaşan", "Upcoming")}
+            </h3>
+          )}
+          {eventsAhead.map(eventLine)}
+          {eventsPast.length > 0 && (
+            <h3 className="mt-6 border-b-2 border-gray-300 py-2 text-lg font-bold">
+              {t("Geçmiş", "Past")}
+            </h3>
+          )}
+          {eventsPast.map(eventLine)}
+        </details>
+      )}
+      <details className="mt-6" open={!rows.length && !earningsRows.length && !eventRows.length}>
         <summary className="cursor-pointer font-semibold">
           {t("Tüm çıkışlar", "All releases")} ({filtered.length})
         </summary>
