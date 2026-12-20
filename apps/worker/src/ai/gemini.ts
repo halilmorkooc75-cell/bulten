@@ -7,6 +7,7 @@ import {
   type IntroWriter,
 } from "./intro";
 import { cardHasForeignScript } from "./language";
+import { cleanSentiments } from "./sentiment";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
 import {
   CATEGORY_SLUGS,
@@ -37,6 +38,11 @@ const CardSchema = z.object({
   aiOpinion: z.string().nullish().catch(null),
   // Kırmızı başlık işareti isteğe bağlı: eksik ya da bozuksa normal başlık.
   marketMoving: z.boolean().nullish().catch(null),
+  // Duygu göstergesi isteğe bağlı: eksik ya da bozuksa boş liste.
+  companySentiments: z
+    .array(z.object({ name: z.string(), score: z.number() }).nullable().catch(null))
+    .nullish()
+    .catch(null),
   categories: z.array(z.string()),
   importance: z.number(),
 });
@@ -50,6 +56,17 @@ const CARD_JSON_SCHEMA = {
     aiBrief: { type: "string" },
     aiOpinion: { type: "string" },
     marketMoving: { type: "boolean" },
+    companySentiments: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          score: { type: "integer", minimum: -2, maximum: 2 },
+        },
+        required: ["name", "score"],
+      },
+    },
     categories: { type: "array", items: { type: "string", enum: [...CATEGORY_SLUGS] } },
     importance: { type: "integer", minimum: 1, maximum: 5 },
   },
@@ -199,6 +216,7 @@ function toOutput(card: z.infer<typeof CardSchema>): SummaryOutput {
     aiBrief: card.aiBrief?.trim() || null,
     aiOpinion: card.aiOpinion?.trim() || null,
     marketMoving: card.marketMoving === true,
+    companySentiments: cleanSentiments(card.companySentiments),
     categories: categories.length ? [...new Set(categories)] : ["diger"],
     importance: Math.min(Math.max(Math.round(card.importance), 1), 5),
   };

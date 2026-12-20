@@ -141,6 +141,13 @@
       "when": 1797680750407,
       "tag": "0019_saved_stories",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797804738558,
+      "tag": "0020_company_sentiment",
+      "breakpoints": true
     }
   ]
 }
