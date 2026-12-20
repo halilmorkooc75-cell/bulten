@@ -37,10 +37,14 @@
   position: absolute;
   left: 91.38%;
   top: 68.09%;
-  width: 7.65%;
+  /* Kutu en büyük (5 kat) boyutunda çizilir ve küçültülür; küçük çizip
+     büyütmek tarayıcıda bulanık görünüyordu. Şekil vektör (SVG). */
+  width: 38.25%;
   aspect-ratio: 248 / 400;
+  transform-origin: 0 0;
+  transform: scale(0.2);
   background: currentColor;
-  mask: url("/hakkinda-virgul.png") center / contain no-repeat;
+  mask: url("/virgul.svg") center / contain no-repeat;
   animation:
     comma-in 1.8s 0.2s cubic-bezier(0.25, 0.6, 0.3, 1) both,
     comma-move 1.7s 2.3s cubic-bezier(0.65, 0, 0.35, 1) both,
@@ -55,19 +59,19 @@
 @keyframes comma-in {
   from {
     opacity: 0;
-    transform: translate(-590.9%, -88.1%) scale(4.6);
+    transform: translate(-154.18%, -53.62%) scale(0.92);
   }
   to {
     opacity: 1;
-    transform: translate(-590.9%, -88.1%) scale(5);
+    transform: translate(-158.18%, -57.62%) scale(1);
   }
 }
 @keyframes comma-move {
   from {
-    transform: translate(-590.9%, -88.1%) scale(5);
+    transform: translate(-158.18%, -57.62%) scale(1);
   }
   to {
-    transform: none;
+    transform: scale(0.2);
   }
 }
 @keyframes comma-out {
