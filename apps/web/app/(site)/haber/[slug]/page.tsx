@@ -12,6 +12,7 @@ import { StreakRecorder } from "@/components/site/reading-streak";
 import { ReportStory } from "@/components/site/report-story";
 import { SaveButton } from "@/components/site/save-button";
 import { ShareButtons } from "@/components/site/share-buttons";
+import { SimplifyButton } from "@/components/site/simplify-button";
 import { SourceCompare } from "@/components/site/source-compare";
 import { StoryAsk } from "@/components/site/story-ask";
 import {
@@ -153,6 +154,7 @@ export default async function StoryPage({ params }: Params) {
           <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} glossary />
         </p>
       </section>
+      <SimplifyButton slug={story.slug} />
       <AiInsight summary={summary} en={en} open />
       <StoryAsk slug={story.slug} />
       <SourceCompare slug={story.slug} columns={comparison} />

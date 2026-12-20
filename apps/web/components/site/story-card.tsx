@@ -6,6 +6,7 @@ import { GlossaryText } from "./glossary-text";
 import { SpeakSection } from "./listen-button";
 import { SaveButton } from "./save-button";
 import { ShareButtons } from "./share-buttons";
+import { SimplifyButton } from "./simplify-button";
 
 export function CategoryPills({ story }: { story: Pick<FeedStory, "storyTags"> }) {
   const categories = story.storyTags.filter(({ tag }) => tag.isCategory);
@@ -220,6 +221,7 @@ export function StoryCard({ story }: { story: FeedStory }) {
         />{" "}
         <Parallel tr={summary.whyItMatters} en={en?.whyItMatters} glossary />
       </p>
+      <SimplifyButton slug={story.slug} compact />
       <AiInsight summary={summary} en={en} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
         {story.publishedAt && (

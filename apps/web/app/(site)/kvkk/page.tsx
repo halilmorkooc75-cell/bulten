@@ -236,7 +236,9 @@ export default function KvkkPage() {
         özeti (açık hâli değil) ve soru sayınız en çok 24 saat tutulup kendiliğinden silinir. Haber
         sayfalarındaki &quot;Bu haber hakkında yapay zekâya sor&quot; kutusu da aynı şekilde
         çalışır: soru, haberin özetiyle birlikte Google&apos;a (Gemini API) gönderilir, internette
-        arama yapılmaz; soru ve yanıt en çok 24 saat Upstash&apos;te saklanır.
+        arama yapılmaz; soru ve yanıt en çok 24 saat Upstash&apos;te saklanır. Haberlerdeki
+        &quot;Kolay dille anlat&quot; düğmesinde yalnız haberin özeti Google&apos;a gönderilir;
+        sizinle ilgili bir bilgi gönderilmez, üretilen sade metin herkes için ortaktır.
       </p>
 
       <h2 id="bildirimler">5. Telefon ve tarayıcı bildirimleri</h2>
