@@ -49,7 +49,7 @@ const FEATURES: { href: string; title: string; text: string }[] = [
   {
     href: "/takvim",
     title: "Takvim",
-    text: "Duyurulan ve beklenen yapay zekâ modellerinin çıkış tarihleri.",
+    text: "Yapay zekâ modellerinin çıkışları, bilanço günleri, konferans ve etkinlik tarihleri.",
   },
   {
     href: "/sozluk",
