@@ -228,6 +228,14 @@ export function StoryCard({ story }: { story: FeedStory }) {
           </time>
         )}
         <CategoryPills story={story} />
+        {story.thread && story.thread.storyCount > 1 && (
+          <Link
+            href={`/hikaye/${story.thread.slug}`}
+            className="rounded bg-blue-50 px-1.5 py-0.5 font-medium text-blue-700 hover:underline"
+          >
+            Hikâye · {story.thread.storyCount} gelişme
+          </Link>
+        )}
         {story.sourceCount > 1 && (
           <Link href={`/haber/${story.slug}`} className="hover:underline">
             {story.sourceCount} kaynak

@@ -62,6 +62,9 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
             <Link href="/bugun" className="hover:text-gray-950">
               5 dakikada bugün
             </Link>
+            <Link href="/hikayeler" className="hover:text-gray-950">
+              Hikâyeler
+            </Link>
             {member && (
               <Link href="/senin-icin" className="hover:text-gray-950">
                 Senin için

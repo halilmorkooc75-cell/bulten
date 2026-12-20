@@ -6,6 +6,7 @@ import { storyReports } from "./reports";
 import { rawItems, sources } from "./sources";
 import { stories, storySummaries, storyTags, tags } from "./stories";
 import { emailEvents, issueDeliveries, subscribers } from "./subscribers";
+import { storyThreads } from "./threads";
 
 export const sourcesRelations = relations(sources, ({ many }) => ({
   rawItems: many(rawItems),
@@ -16,12 +17,17 @@ export const rawItemsRelations = relations(rawItems, ({ one }) => ({
   story: one(stories, { fields: [rawItems.storyId], references: [stories.id] }),
 }));
 
-export const storiesRelations = relations(stories, ({ many }) => ({
+export const storiesRelations = relations(stories, ({ many, one }) => ({
+  thread: one(storyThreads, { fields: [stories.threadId], references: [storyThreads.id] }),
   rawItems: many(rawItems),
   summaries: many(storySummaries),
   storyTags: many(storyTags),
   issueItems: many(issueItems),
   reports: many(storyReports),
+}));
+
+export const storyThreadsRelations = relations(storyThreads, ({ many }) => ({
+  stories: many(stories),
 }));
 
 export const storyReportsRelations = relations(storyReports, ({ one }) => ({

@@ -12,5 +12,6 @@ export * from "./analytics";
 export * from "./push";
 export * from "./podcast";
 export * from "./saved";
+export * from "./threads";
 export * from "./relations";
 export { EMBEDDING_DIMENSIONS } from "./stories";
