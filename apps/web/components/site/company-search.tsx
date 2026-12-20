@@ -17,7 +17,7 @@ function Inline({ text }: { text: string }) {
 }
 
 /** Modelin düz metin / basit madde listesi yanıtını paragraflara ve listelere böler. */
-function AnswerText({ text }: { text: string }) {
+export function AnswerText({ text }: { text: string }) {
   const blocks: React.ReactNode[] = [];
   let bullets: string[] = [];
   const flush = () => {
