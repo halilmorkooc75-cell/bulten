@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelHistory } from "@/lib/site/model-history";
+import { modelHistory, modelKey } from "./model-history";
 
 describe("model geçmişi", () => {
   it("GPT-2'den başlar, ChatGPT'yi içerir ve tarih sırasındadır", () => {
@@ -15,7 +15,17 @@ describe("model geçmişi", () => {
       expect(Number.isNaN(Date.parse(date))).toBe(false);
       expect(url.startsWith("https://")).toBe(true);
     }
-    const keys = modelHistory.map((r) => r[1] + r[3]);
+    const keys = modelHistory.map((r) => r[1] + modelKey(r[3]));
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("21 Aralık 2026 çıkışlarını içerir", () => {
+    const names = modelHistory.filter((r) => r[0] === "2026-12-21").map((r) => r[3]);
+    expect(names).toEqual(expect.arrayContaining(["Claude Opus 5.6", "Claude Sonnet 5.6"]));
+  });
+
+  it("yazım farklarını tek anahtarda eşler", () => {
+    expect(modelKey("GPT‑6.3 Astra")).toBe(modelKey("GPT-6.3 astra"));
+    expect(modelKey("Command A")).not.toBe(modelKey("Command A+"));
   });
 });
