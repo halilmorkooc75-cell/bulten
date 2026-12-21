@@ -28,6 +28,8 @@ import { checkFeedHealth } from "./pipeline/health";
 import { assignStoryThreads } from "./pipeline/threads";
 import { GeminiClient } from "./ai/gemini";
 import { GeminiThreadJudge } from "./ai/threads";
+import { GeminiReleaseJudge } from "./ai/model-releases";
+import { updateModelReleases } from "./pipeline/model-releases";
 import { Redis } from "ioredis";
 
 /**
@@ -220,6 +222,19 @@ async function storyThreads() {
   }
 }
 
+/** Şirketlerin resmî duyuru sayfalarındaki yeni model çıkışlarını takvime ekler. */
+async function modelReleases() {
+  const judge = env.GEMINI_API_KEY
+    ? new GeminiReleaseJudge(new GeminiClient(env.GEMINI_API_KEY), env.GEMINI_MODEL)
+    : null;
+  const report = await updateModelReleases(db, { judge });
+  console.log(
+    `[takvim] ${report.newPosts} yeni resmî yazı, ${report.asked} yazıya bakıldı, ` +
+      `eklenen: ${report.added.join(", ") || "yok"}` +
+      (report.failed.length ? `, okunamayan: ${report.failed.join("; ")}` : ""),
+  );
+}
+
 /** Uzun süredir yeni haber yoksa yöneticiyi e-postayla uyarır. */
 async function feedHealth() {
   const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2, lazyConnect: true });
@@ -384,6 +399,7 @@ try {
   await step("özetleme", summarize);
   await step("akış güvencesi", keepFeedFlowing);
   await step("hikâyeler", storyThreads);
+  await step("model takvimi", modelReleases);
   await step("anlık bildirimler", sendPush);
   await step("anlık e-postalar", sendInstant);
   await step("sesli bülten", dailyPodcast);

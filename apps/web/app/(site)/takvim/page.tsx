@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { EarningsEvent } from "@/lib/site/earnings";
 import {
   AI_EVENTS,
@@ -10,77 +10,8 @@ import {
   upcomingEvents,
   type AiEvent,
 } from "@/lib/site/ai-events";
-import { modelHistory, type Release } from "@/lib/site/model-history";
+import { modelHistory, type Release } from "@bulten/config/model-history";
 
-const recent: readonly Release[] = [
-  [
-    "2026-02-05",
-    "Anthropic",
-    "anthropic",
-    "Claude Opus 4.6",
-    "https://www.anthropic.com/news/claude-opus-4-6",
-  ],
-  [
-    "2026-02-17",
-    "Anthropic",
-    "anthropic",
-    "Claude Sonnet 4.6",
-    "https://www.anthropic.com/news/claude-sonnet-4-6",
-  ],
-  [
-    "2026-02-19",
-    "Google",
-    "alphabet",
-    "Gemini 3.1 Pro · Preview",
-    "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-1-pro/",
-  ],
-  ["2026-03-05", "OpenAI", "openai", "GPT-5.4", "https://openai.com/index/introducing-gpt-5-4/"],
-  [
-    "2026-04-16",
-    "Anthropic",
-    "anthropic",
-    "Claude Opus 4.7",
-    "https://www.anthropic.com/news/claude-opus-4-7",
-  ],
-  ["2026-04-23", "OpenAI", "openai", "GPT-5.5", "https://openai.com/index/introducing-gpt-5-5/"],
-  [
-    "2026-09-22",
-    "Anthropic",
-    "anthropic",
-    "Claude Opus 5.5",
-    "https://www.anthropic.com/claude-opus-5-5",
-  ],
-  [
-    "2026-10-06",
-    "Mistral AI",
-    "mistral-ai",
-    "Mistral Large 4",
-    "https://mistral.ai/news/mistral-large-4/",
-  ],
-  [
-    "2026-11-17",
-    "OpenAI",
-    "openai",
-    "GPT-6.2 Astra & Sol",
-    "https://openai.com/index/introducing-gpt-6-2-astra-sol/",
-  ],
-  [
-    "2026-12-11",
-    "OpenAI",
-    "openai",
-    "GPT-6.3 Astra",
-    "https://openai.com/index/introducing-gpt-6-3-astra/",
-  ],
-  [
-    "2026-12-14",
-    "DeepSeek",
-    "deepseek",
-    "DeepSeek V4.1 Flash 1214",
-    "https://api-docs.deepseek.com/news/news261214/",
-  ],
-];
-// Geçmişten bugüne tüm çıkışlar, tarih sırasıyla.
-const releases = [...modelHistory, ...recent].sort((a, b) => a[0].localeCompare(b[0]));
 const subscribe = (cb: () => void) => {
   window.addEventListener("languagechange-bulten", cb);
   return () => window.removeEventListener("languagechange-bulten", cb);
@@ -96,7 +27,7 @@ export default function Calendar() {
   const today = useSyncExternalStore(
     subscribe,
     () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }),
-    () => releases[releases.length - 1]![0],
+    () => modelHistory[modelHistory.length - 1]![0],
   );
   const [chosen, setChosen] = useState("");
   const [company, setCompany] = useState("");
@@ -104,7 +35,17 @@ export default function Calendar() {
   const [showEarnings, setShowEarnings] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
   const [earnings, setEarnings] = useState<EarningsEvent[]>([]);
+  // Worker'ın resmî duyurulardan otomatik eklediği yeni çıkışlar.
+  const [detected, setDetected] = useState<Release[]>([]);
+  const releases = useMemo(
+    () => [...modelHistory, ...detected].sort((a, b) => a[0].localeCompare(b[0])),
+    [detected],
+  );
   useEffect(() => {
+    fetch("/api/model-cikislari")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: Release[]) => setDetected(Array.isArray(list) ? list : []))
+      .catch(() => {});
     fetch("/api/bilanco-takvimi")
       .then((r) => (r.ok ? r.json() : []))
       .then((list: EarningsEvent[]) => setEarnings(Array.isArray(list) ? list : []))

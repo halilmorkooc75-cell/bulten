@@ -13,5 +13,6 @@ export * from "./push";
 export * from "./podcast";
 export * from "./saved";
 export * from "./threads";
+export * from "./official-posts";
 export * from "./relations";
 export { EMBEDDING_DIMENSIONS } from "./stories";
