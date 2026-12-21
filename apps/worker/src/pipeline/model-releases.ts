@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { getCompany } from "@bulten/config/companies";
-import { modelHistory, modelKey } from "@bulten/config/model-history";
+import { modelHistory, modelKeys, modelKey } from "@bulten/config/model-history";
 import { schema, type Database } from "@bulten/database";
 import type { ReleaseJudge } from "../ai/model-releases";
 import { fetchText } from "../sources/http";
@@ -181,7 +181,7 @@ export async function updateModelReleases(
     ...modelHistory.filter((r) => slugs.includes(r[2])).map((r) => r[3]),
     ...detected.flatMap((row) => row.models ?? []),
   ];
-  const seen = new Set(knownModels.map(modelKey));
+  const seen = new Set(knownModels.flatMap(modelKeys));
 
   report.asked = pending.length;
   const answers = await options.judge.judge(

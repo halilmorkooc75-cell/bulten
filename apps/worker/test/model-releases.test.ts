@@ -56,7 +56,7 @@ describe("yapay zekâ yanıtı", () => {
   it("eksik yazıyı null bırakır, model adlarını temizler", () => {
     expect(
       parseReleases(
-        '```json\n{"posts":[{"no":1,"models":[" Claude Opus 5.6 ",""]},{"no":3,"models":[]}]}\n```',
+        '```json\n{"posts":[{"no":1,"kind":"release","models":[" Claude Opus 5.6 ",""]},{"no":3,"kind":"usage","models":["Gemini 4"]}]}\n```',
         3,
       ),
     ).toEqual([["Claude Opus 5.6"], null, []]);
