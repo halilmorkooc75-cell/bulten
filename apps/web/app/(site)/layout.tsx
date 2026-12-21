@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { brand } from "@bulten/email-templates";
 import { COMPANY_SUGGESTIONS } from "@bulten/config/companies";
 import { COMPANY_LOGOS } from "@/components/site/company-card";
+import { MainNav } from "@/components/site/main-nav";
 import { PageViewTracker } from "@/components/site/page-view-tracker";
 import { SiteSearch } from "@/components/site/site-search";
 import { StreakBadge } from "@/components/site/reading-streak";
@@ -38,7 +39,7 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
       <SiteSpeaker />
       <div aria-hidden="true" className="site-watermark" />
       <header className="border-b border-gray-200">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
           <Link href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
             <img
               src="/logo-yazi.svg"
@@ -55,58 +56,7 @@ header nav a:hover{text-decoration:underline;text-underline-offset:5px}
               className="hidden h-[26px] w-auto dark:block"
             />
           </Link>
-          <nav className="flex flex-wrap gap-3 text-sm text-gray-700">
-            <Link href="/" className="hover:text-gray-950">
-              Haberler
-            </Link>
-            <Link href="/bugun" className="hover:text-gray-950">
-              5 dakikada bugün
-            </Link>
-            <Link href="/hikayeler" className="hover:text-gray-950">
-              Hikâyeler
-            </Link>
-            {member && (
-              <Link href="/senin-icin" className="hover:text-gray-950">
-                Senin için
-              </Link>
-            )}
-            <Link href="/en-cok-okunanlar" className="hover:text-gray-950">
-              En çok okunanlar
-            </Link>
-            <Link href="/bultenler" className="hover:text-gray-950">
-              Bülten arşivi
-            </Link>
-            <Link href="/sesli-bulten" className="hover:text-gray-950">
-              Sesli bülten
-            </Link>
-            <Link href="/sirketler" className="hover:text-gray-950">
-              AI şirketleri
-            </Link>
-            <Link href="/hisse-panosu" className="hover:text-gray-950">
-              Hisse panosu
-            </Link>
-            <Link href="/yatirimlar" className="hover:text-gray-950">
-              Yatırımlar
-            </Link>
-            <Link href="/ai-endeksi" className="hover:text-gray-950">
-              AI endeksi
-            </Link>
-            <Link href="/ai-tarihi" className="hover:text-gray-950">
-              AI tarihi
-            </Link>
-            <Link href="/takvim" className="hover:text-gray-950">
-              Takvim
-            </Link>
-            <Link href="/modeller" className="hover:text-gray-950">
-              Modeller
-            </Link>
-            <Link href="/sozluk" className="hover:text-gray-950">
-              Sözlük
-            </Link>
-            <Link href="/hakkinda" className="hover:text-gray-950">
-              Hakkında
-            </Link>
-          </nav>
+          <MainNav member={Boolean(member)} />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <SiteSearch companies={COMPANY_SUGGESTIONS} logos={[...COMPANY_LOGOS]} />
             <StreakBadge />

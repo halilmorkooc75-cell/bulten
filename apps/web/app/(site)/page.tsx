@@ -2,7 +2,13 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { getCompany } from "@bulten/config/companies";
 import { brand } from "@bulten/email-templates";
-import { CategoryNav, CompanyNav, Feed, Pagination, pageFromParam } from "@/components/site/feed";
+import {
+  CategoryNav,
+  CompanyPicker,
+  Feed,
+  Pagination,
+  pageFromParam,
+} from "@/components/site/feed";
 import { MostReadBox } from "@/components/site/most-read-box";
 import { SubscribeForm } from "@/components/site/subscribe-form";
 import { getCurrentMember } from "@/lib/auth/member-session";
@@ -65,7 +71,7 @@ export default async function HomePage({
         <CategoryNav categories={categories} companyActive={Boolean(company)} />
         {/* Konular ile şirketleri ince bir çizgi ayırır. */}
         <div className="mt-4 border-t border-gray-200 pt-4">
-          <CompanyNav active={company?.slug} />
+          <CompanyPicker active={company?.slug} />
         </div>
       </div>
       {company && (
@@ -84,7 +90,7 @@ export default async function HomePage({
             : "Henüz yayınlanmış haber yok. Yakında burada olacak."}
         </p>
       ) : (
-        <Feed stories={feed.stories} />
+        <Feed stories={feed.stories} compact />
       )}
       <Pagination
         basePath="/"

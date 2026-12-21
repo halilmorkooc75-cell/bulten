@@ -2,11 +2,16 @@ import Link from "next/link";
 import { COMPANIES } from "@bulten/config/companies";
 import { COMPANY_LOGOS } from "./company-card";
 import type { FeedStory } from "@/lib/site/stories";
+import { Dropdown } from "./dropdown";
 import { dayKey, formatDay } from "./format";
-import { StoryCard } from "./story-card";
+import { CompactStoryCard, StoryCard } from "./story-card";
 
-/** Haberleri Türkiye saatine göre günlere ayırarak listeler. */
-export function Feed({ stories }: { stories: FeedStory[] }) {
+/**
+ * Haberleri Türkiye saatine göre günlere ayırarak listeler. `compact` ana
+ * sayfadaki kısa kartları gösterir.
+ */
+export function Feed({ stories, compact = false }: { stories: FeedStory[]; compact?: boolean }) {
+  const Card = compact ? CompactStoryCard : StoryCard;
   const days = new Map<string, FeedStory[]>();
   for (const story of stories) {
     const key = dayKey(story.publishedAt!);
@@ -21,7 +26,7 @@ export function Feed({ stories }: { stories: FeedStory[] }) {
           </h2>
           <div className="divide-y divide-gray-100">
             {group.map((story) => (
-              <StoryCard key={story.id} story={story} />
+              <Card key={story.id} story={story} />
             ))}
           </div>
         </section>
@@ -107,37 +112,66 @@ function shortCompanyName(name: string): string {
   return /\(([^)]+)\)/.exec(name)?.[1] ?? name;
 }
 
-/** Ana sayfada kategorilerin altında, aynı boyda şirket düğmeleri. */
-export function CompanyNav({ active }: { active?: string }) {
+function CompanyLabel({ company }: { company: (typeof COMPANIES)[number] }) {
   return (
-    <nav aria-label="Şirketler">
-      <ul className="flex flex-wrap gap-2">
-        {COMPANIES.map((company) => {
-          const isActive = active === company.slug;
-          return (
-            <li key={company.slug}>
+    <>
+      {/* Koyu temada da okunsun diye logo beyaz bir kutuda; ad yanında yazdığı için alt boş. */}
+      {COMPANY_LOGOS.has(company.slug) && (
+        <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-[#fff] p-0.5">
+          <img
+            src={`/sirket-logolari/${company.slug}.svg`}
+            alt=""
+            className="max-h-full max-w-full object-contain"
+          />
+        </span>
+      )}
+      <span className="truncate">{shortCompanyName(company.name)}</span>
+    </>
+  );
+}
+
+/** Ana sayfadaki "Şirket seç" kutusu: haberleri tek şirkete süzer. */
+export function CompanyPicker({ active }: { active?: string }) {
+  const selected = COMPANIES.find((company) => company.slug === active);
+  return (
+    <nav aria-label="Şirketler" className="relative flex flex-wrap items-center gap-3 text-sm">
+      <Dropdown
+        // Seçim değişince kutu yeni adla kapalı olarak baştan kurulsun.
+        key={active ?? "hepsi"}
+        label={
+          selected ? (
+            <span translate="no" className="inline-flex items-center gap-1.5 font-semibold">
+              <CompanyLabel company={selected} />
+            </span>
+          ) : (
+            <span>Şirket seç</span>
+          )
+        }
+        summaryClassName="min-w-44 justify-between gap-2 rounded-md border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50"
+        panelClassName="left-0 max-h-80 w-full overflow-y-auto p-1 sm:max-h-none sm:w-[30rem]"
+      >
+        <ul className="grid grid-cols-2 sm:grid-cols-3">
+          {COMPANIES.map((company) => (
+            <li key={company.slug} className="min-w-0">
               <Link
                 translate="no"
-                href={isActive ? "/" : `/?sirket=${company.slug}`}
-                className={`${pill(isActive)} inline-flex items-center gap-1.5`}
-                aria-current={isActive ? "page" : undefined}
+                href={`/?sirket=${company.slug}`}
+                className={`flex items-center gap-1.5 rounded px-2 py-2 hover:bg-gray-50 ${
+                  company.slug === active ? "bg-gray-100 font-semibold" : ""
+                }`}
+                aria-current={company.slug === active ? "page" : undefined}
               >
-                {COMPANY_LOGOS.has(company.slug) && (
-                  // Koyu temada da okunsun diye logo küçük beyaz bir kutuda; ad yanında yazdığı için alt boş.
-                  <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-[#fff] p-0.5">
-                    <img
-                      src={`/sirket-logolari/${company.slug}.svg`}
-                      alt=""
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  </span>
-                )}
-                {shortCompanyName(company.name)}
+                <CompanyLabel company={company} />
               </Link>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      </Dropdown>
+      {selected && (
+        <Link href="/" className="text-gray-600 underline underline-offset-2 hover:no-underline">
+          Seçimi kaldır
+        </Link>
+      )}
     </nav>
   );
 }
