@@ -123,17 +123,23 @@
     transform: translateY(5px);
   }
 }
+/* Windows'ta "Animasyon efektleri" kapalıyken de virgül görünsün: hareket ve
+   küçülme yok, büyük virgül belirip solar, yerine "Bulten." yazısı gelir. */
 @media (prefers-reduced-motion: reduce) {
   .comma {
-    display: none;
+    transform: translate(-158.18%, -57.62%);
+    animation:
+      show 1.6s 0.2s ease-out both,
+      comma-out 0.7s 2.5s ease-in forwards;
   }
-  .dot,
   .letters,
-  .down,
+  .dot {
+    animation: show 0.9s 3.1s ease-out both;
+  }
+  .down {
+    animation: show 0.8s 3.8s ease-out both;
+  }
   .down svg {
     animation: none;
-  }
-  .logo {
-    animation: show 1.2s both;
   }
 }
