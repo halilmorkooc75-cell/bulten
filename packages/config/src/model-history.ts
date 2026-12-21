@@ -983,3 +983,16 @@ export const modelHistory: readonly Release[] = [
 export function modelKey(model: string): string {
   return model.toLowerCase().replace(/[^a-z0-9+]/g, "");
 }
+
+/**
+ * Bir kaydın karşıladığı bütün anahtarlar. "Mistral 5 Nano & Flash" gibi ortak
+ * kayıtlar "Mistral 5 Nano" ve "Mistral 5 Flash" için de geçerlidir.
+ */
+export function modelKeys(name: string): string[] {
+  const [first, ...rest] = name.split(" & ");
+  const words = first!.split(" ");
+  const others = rest.flatMap((part) =>
+    words.map((_, count) => [...words.slice(0, count), part].join(" ")),
+  );
+  return [...new Set([name, first!, ...others].map(modelKey))];
+}

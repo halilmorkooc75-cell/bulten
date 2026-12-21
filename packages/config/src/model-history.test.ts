@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelHistory, modelKey } from "./model-history";
+import { modelHistory, modelKey, modelKeys } from "./model-history";
 
 describe("model geçmişi", () => {
   it("GPT-2'den başlar, ChatGPT'yi içerir ve tarih sırasındadır", () => {
@@ -22,6 +22,15 @@ describe("model geçmişi", () => {
   it("21 Aralık 2026 çıkışlarını içerir", () => {
     const names = modelHistory.filter((r) => r[0] === "2026-12-21").map((r) => r[3]);
     expect(names).toEqual(expect.arrayContaining(["Claude Opus 5.6", "Claude Sonnet 5.6"]));
+  });
+
+  it("ortak kayıtları ayrı modellerle eşler", () => {
+    expect(modelKeys("Mistral 5 Nano & Flash")).toEqual(
+      expect.arrayContaining([modelKey("Mistral 5 Nano"), modelKey("Mistral 5 Flash")]),
+    );
+    expect(modelKeys("Muse Image 2 & Muse Video 2")).toContain(modelKey("Muse Video 2"));
+    expect(modelKeys("Claude Fable 5.2 & Mythos 5.2")).toContain(modelKey("Claude Mythos 5.2"));
+    expect(modelKeys("Gemini 4 Argon")).toEqual([modelKey("Gemini 4 Argon")]);
   });
 
   it("yazım farklarını tek anahtarda eşler", () => {
