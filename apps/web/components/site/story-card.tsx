@@ -252,3 +252,40 @@ export function StoryCard({ story }: { story: FeedStory }) {
     </article>
   );
 }
+
+/**
+ * Ana sayfadaki kısa kart: başlık, en çok üç satır "Ne oldu?", kaynak ve
+ * Kaydet. Geri kalan her şey (neden önemli, yapay zekâ görüşü, kolay dil, sesli
+ * okuma, paylaşım, konular, hikâye) haberin kendi sayfasında.
+ */
+export function CompactStoryCard({ story }: { story: FeedStory }) {
+  const summary = story.summaries[0];
+  if (!summary) return null;
+  const en = story.summaries.find((row) => row.lang === "en" && row.updatedAt >= summary.updatedAt);
+  return (
+    <article className="space-y-2 py-5">
+      {summary.marketMoving && <MarketMovingBadge />}
+      <h3 className={`text-lg font-bold leading-snug ${titleColor(summary)}`}>
+        <Link
+          href={`/haber/${story.slug}`}
+          className={summary.marketMoving ? "hover:underline" : "hover:text-blue-700"}
+        >
+          <Parallel tr={summary.title} en={en?.title} />
+        </Link>
+      </h3>
+      <p className="line-clamp-3 text-gray-800">
+        <span className="font-medium">Ne oldu? </span>
+        <Parallel tr={summary.whatHappened} en={en?.whatHappened} />
+      </p>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
+        <SourceLine story={story} />
+        {story.publishedAt && (
+          <time dateTime={story.publishedAt.toISOString()} className="tabular-nums">
+            {formatDateTime(story.publishedAt)}
+          </time>
+        )}
+        <SaveButton storyId={story.id} compact />
+      </div>
+    </article>
+  );
+}
